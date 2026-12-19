@@ -1,0 +1,10 @@
+{
+  "name": "fog-mode",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build-data": "node scripts/build-data.js",
+    "start": "node src/server.js",
+    "test": "node --test"
+  }
+}

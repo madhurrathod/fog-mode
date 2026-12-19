@@ -1,0 +1,30 @@
+// DynamoDB storage. Not used locally and not yet run against AWS.
+// The AWS SDK v3 ships with the Lambda Node.js runtime. Table key: id (string).
+import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
+import { DynamoDBDocumentClient, GetCommand, PutCommand, ScanCommand } from '@aws-sdk/lib-dynamodb';
+
+export function createDynamoRepo(TableName) {
+  const db = DynamoDBDocumentClient.from(new DynamoDBClient({}), {
+    marshallOptions: { removeUndefinedValues: true },
+  });
+  return {
+    async get(id) { return (await db.send(new GetCommand({ TableName, Key: { id } }))).Item ?? null; },
+    async save(trip) { await db.send(new PutCommand({ TableName, Item: trip })); },
+    async listActive() {
+      // A scan is fine for a prototype; add an index on "done" if trips grow.
+      const items = [];
+      let ExclusiveStartKey;
+      do {
+        const page = await db.send(new ScanCommand({
+          TableName, ExclusiveStartKey,
+          FilterExpression: '#d = :f',
+          ExpressionAttributeNames: { '#d': 'done' },
+          ExpressionAttributeValues: { ':f': false },
+        }));
+        items.push(...page.Items);
+        ExclusiveStartKey = page.LastEvaluatedKey;
+      } while (ExclusiveStartKey);
+      return items;
+    },
+  };
+}

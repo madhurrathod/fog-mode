@@ -1,0 +1,97 @@
+// Draws the answer. The same card is used by the passenger, demo and follow screens.
+import { ticketAdvice } from '/shared/core/ticket.js';
+import { alertText } from '/shared/core/i18n.js';
+import { settings, tr } from '/settings.js';
+
+const $ = (id) => document.getElementById(id);
+export const clock = (min) => {
+  const t = ((Math.round(min) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+};
+/** The data shouts some names; show them in normal case. Station and railway codes are left alone. */
+export const tidy = (text) => text.replace(/\b[A-Z]{4,}\b/g, (w) => w[0] + w.slice(1).toLowerCase())
+  .replace(/\b(NEW|EXP|JN|DUN|MAIL)\b/g, (w) => w[0] + w.slice(1).toLowerCase());
+/** A train's number and readable name, for showing on separate lines. */
+export const splitName = (train) => [train.number, tidy(train.name.slice(train.number.length).trim())];
+const li = (text) => Object.assign(document.createElement('li'), { textContent: text });
+
+// Three answers and at most one thing to do. No percentages.
+function verdict({ result, station, level, departed }) {
+  if (departed) {
+    return result.arrival + result.transferMin > result.departure
+      ? ['miss', tr('missed'), '']
+      : ['ok', tr('onBoard'), ''];
+  }
+  if (level === 'LIKELY_MISS') return ['miss', tr('miss'), ''];
+  if (level === 'AT_RISK') return ['tight', tr('tight'), tr('beAtDoor', { station: tidy(station.name) })];
+  return ['ok', tr('ok'), ''];
+}
+
+function delayLine(view) {
+  const report = view.lastReport;
+  if (!report) return tr('byTimetable');
+  if (report.arrived) return tr('arrivedLate', { n: report.delayMin });
+  const delay = report.delayMin ? tr('lateBy', { n: report.delayMin }) : tr('onTime');
+  return view.source === 'you' ? `${delay} ${tr('yourUpdate')}` : delay;
+}
+
+// The time on its own line, then what happened.
+function message(alert) {
+  const time = Object.assign(document.createElement('small'), { textContent: clock(alert.at) });
+  const words = alert.data ? alertText(settings.lang, alert.kind, alert.data) : alert.text;
+  const text = Object.assign(document.createElement('span'), { textContent: tidy(words) });
+  return [time, text];
+}
+
+let shown; // what is on screen, so a change of language can redraw it
+export const redrawCard = () => shown && renderCard(...shown);
+
+export function clearCard() {
+  shown = null;
+  delete $('verdict').dataset.state;
+  $('answer').textContent = tr('checking');
+  for (const id of ['action', 'arrive', 'walk', 'leaves', 'fromPf', 'toPf', 'nextName', 'nextNo', 'freshness', 'synced', 'clock']) $(id).textContent = '';
+  for (const id of ['backup', 'latest', 'history', 'ticket', 'offline']) $(id).hidden = true;
+}
+
+/** `notice` names a banner about the connection, or is empty. */
+export function renderCard(view, notice = '') {
+  shown = [view, notice];
+  const { result, next, best, departed, platforms } = view;
+  const [state, answer, action] = verdict(view);
+  $('verdict').dataset.state = state;
+  $('answer').textContent = answer;
+  $('action').textContent = action;
+  $('arrive').textContent = clock(result.arrival);
+  $('walk').textContent = tr('minutes', { n: Math.round(result.transferMin) });
+  $('leaves').textContent = clock(result.departure);
+  $('fromPf').textContent = platforms?.from != null ? tr('platform', { n: platforms.from }) : '';
+  $('toPf').textContent = platforms?.to != null ? tr('platform', { n: platforms.to }) : '';
+  const [nextNo, nextName] = splitName(next);
+  $('nextName').textContent = nextName;
+  $('nextNo').textContent = nextNo + (result.departure >= 1440 ? ` · ${tr('nextDay')}` : '');
+
+  $('backup').hidden = state === 'ok';
+  const [backupNo, backupName] = best ? splitName(best.train) : ['', tr('noBackup')];
+  $('backupLabel').textContent = tr(state === 'miss' ? 'nextOption' : 'backup');
+  $('backupTime').textContent = best ? clock(best.departure) : '';
+  $('backupName').textContent = backupName;
+  $('backupNo').textContent = best ? `${backupNo} · ${tr('newTicket')}` : '';
+  $('freshness').textContent = `${delayLine(view)} · ${tr('updated', { time: clock(view.now) })}`;
+  $('offline').hidden = !notice;
+  $('offline').textContent = notice ? tr(notice) : '';
+
+  $('ticket').hidden = state !== 'miss';
+  $('steps').replaceChildren(...(state === 'miss' ? ticketAdvice(view.linked, departed, settings.lang).map(li) : []));
+
+  // Only the newest message is on screen; the rest are one tap away.
+  const messages = [...view.alerts].reverse();
+  $('latest').hidden = !messages.length;
+  $('latest').replaceChildren(...(messages.length ? message(messages[0]) : []));
+  $('history').hidden = messages.length < 2;
+  $('alerts').replaceChildren(...messages.slice(1).map((a) => {
+    const item = document.createElement('li');
+    item.append(...message(a));
+    return item;
+  }));
+}

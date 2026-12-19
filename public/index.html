@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fog Mode</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main>
+  <header>
+    <button type="button" id="back" data-label="back" hidden>←</button>
+    <h1>Fog Mode</h1>
+    <span class="tag demo">Demo</span>
+    <button type="button" id="gear" data-label="settings">⚙</button>
+  </header>
+
+  <form id="setup">
+    <button type="button" id="resume" data-t="resume" hidden></button>
+    <div id="examples" class="chips"></div>
+    <div class="panel">
+      <label><span data-t="from">From</span> <input id="board" role="combobox" aria-expanded="false" aria-controls="boardList" autocomplete="off" data-placeholder="station" required></label>
+      <div id="boardList" class="suggest" role="listbox" hidden></div>
+      <label><span data-t="train">Train</span> <input id="train" role="combobox" aria-expanded="false" aria-controls="trainList" autocomplete="off" data-placeholder="numberOrName" required></label>
+      <div id="trainList" class="suggest" role="listbox" hidden></div>
+      <p id="trainName"></p>
+      <label><span data-t="changeAt">Change at</span> <select id="change" required></select></label>
+      <label><span data-t="to">To</span> <input id="dest" role="combobox" aria-expanded="false" aria-controls="stationList" autocomplete="off" data-placeholder="station" required></label>
+      <div id="stationList" class="suggest" role="listbox" hidden></div>
+      <fieldset>
+        <legend data-t="nextTrain">Next train</legend>
+        <div id="next"></div>
+      </fieldset>
+      <p id="gapnote" role="status"></p>
+    </div>
+
+    <details class="panel">
+      <summary data-t="moreOptions">More options</summary>
+      <label><span data-t="linked">Tickets linked?</span> <select id="linked"><option value="unsure" data-t="unsure">Not sure</option><option value="yes" data-t="yes">Yes</option><option value="no" data-t="no">No</option></select></label>
+      <div class="pair">
+        <label><span data-t="myCoach">My coach</span> <input id="fromCoach" type="number" min="1" max="18" data-placeholder="any"></label>
+        <label><span data-t="nextCoach">Next coach</span> <input id="toCoach" type="number" min="1" max="18" data-placeholder="any"></label>
+      </div>
+    </details>
+
+    <label class="panel demo">Simulate <select id="scenario"></select></label>
+    <button class="primary" data-t="watch">Watch my connection</button>
+    <p id="error" role="alert"></p>
+    <p class="foot" data-t="timetable">2016 timetable</p>
+  </form>
+
+  <section id="live" hidden>
+    <div id="controls" class="bar demo">
+      <strong id="clock"></strong>
+      <button type="button" id="play">Play</button>
+      <button type="button" id="step">+5 min</button>
+      <a id="follow" target="_blank">Passenger view ↗</a>
+      <p id="synced" role="status"></p>
+    </div>
+
+    <p id="offline" role="status" hidden></p>
+
+    <div id="verdict" aria-live="polite">
+      <h2 id="answer"></h2>
+      <p id="action"></p>
+      <dl id="times">
+        <div><dt data-t="youArrive">You arrive</dt><dd id="arrive"></dd><small id="fromPf"></small></div>
+        <div><dt data-t="toChange">To change</dt><dd id="walk"></dd></div>
+        <div><dt data-t="nextLeaves">Next leaves</dt><dd id="leaves"></dd><small id="toPf"></small></div>
+      </dl>
+      <div class="block">
+        <span class="label" data-t="nextTrain">Next train</span>
+        <strong id="nextName"></strong>
+        <small id="nextNo"></small>
+      </div>
+      <div class="block" id="backup" hidden>
+        <span class="label" id="backupLabel"></span>
+        <div class="train">
+          <b id="backupTime"></b>
+          <span><strong id="backupName"></strong><small id="backupNo"></small></span>
+        </div>
+      </div>
+      <p id="freshness"></p>
+    </div>
+
+    <p id="latest" role="status" hidden></p>
+
+    <details id="ticket" class="panel" hidden>
+      <summary data-t="myTicket">What about my ticket?</summary>
+      <ul id="steps"></ul>
+    </details>
+
+    <details id="history" class="panel" hidden>
+      <summary data-t="earlier">Earlier messages</summary>
+      <ul id="alerts"></ul>
+    </details>
+
+    <details id="correct" class="panel">
+      <summary data-t="wrongDelay">Wrong delay?</summary>
+      <form id="report">
+        <div class="pair">
+          <label><span data-t="train">Train</span> <select id="which"><option value="first" data-t="first">First</option><option value="next" data-t="next">Next</option></select></label>
+          <label><span data-t="minutesLate">Minutes late</span> <input id="delay" type="number" min="0" max="1440" required></label>
+        </div>
+        <button class="primary" data-t="update">Update</button>
+      </form>
+    </details>
+
+    <button type="button" id="end" class="link" data-t="endJourney">End journey</button>
+  </section>
+
+  <section id="settings" hidden>
+    <div class="panel">
+      <span class="label" data-t="language">Language</span>
+      <div id="languages" class="pair"></div>
+    </div>
+    <label class="panel"><span data-t="walking">Walking pace</span>
+      <select id="pace">
+        <option value="fast" data-t="paceFast">Fast, light bags</option>
+        <option value="normal" data-t="paceNormal">Normal</option>
+        <option value="slow" data-t="paceSlow">Heavy luggage, kids or elders</option>
+      </select>
+    </label>
+  </section>
+</main>
+<script type="module" src="/app.js"></script>
+</body>
+</html>
