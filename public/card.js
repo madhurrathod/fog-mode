@@ -56,6 +56,50 @@ function message(alert) {
   return [time, text];
 }
 
+// How many messages have been read, remembered per journey so a reload doesn't mark them new again.
+const SEEN = 'fog.seen';
+const seen = () => {
+  try { return JSON.parse(localStorage.getItem(SEEN)) ?? {}; } catch { return {}; }
+};
+// A new message is shown for a few seconds, then stays behind the bell.
+const TOAST_MS = 6000;
+let toasted = { id: null, n: 0 };
+let toastTimer;
+function hideToast() {
+  clearTimeout(toastTimer);
+  $('toast').hidden = true;
+}
+function toast(view, read) {
+  if (toasted.id !== view.tripId) toasted = { id: view.tripId, n: read };
+  if (!$('inbox').hidden) hideToast();
+  else if (view.alerts.length > toasted.n) {
+    hideToast();
+    $('toast').replaceChildren(...message(view.alerts.at(-1)));
+    $('toast').hidden = false;
+    toastTimer = setTimeout(hideToast, TOAST_MS);
+  }
+  toasted.n = view.alerts.length;
+}
+
+/** The journey is over: nothing from it stays on screen. */
+export function forgetMessages() {
+  clearCard();
+  toasted = { id: null, n: 0 };
+  localStorage.removeItem(SEEN);
+}
+
+function showCount() {
+  const view = shown?.[0];
+  if (view && !$('inbox').hidden) localStorage.setItem(SEEN, JSON.stringify({ id: view.tripId, n: view.alerts.length }));
+  const read = view && seen().id === view.tripId ? seen().n : 0;
+  const unread = view ? Math.max(0, view.alerts.length - read) : 0;
+  if (view) toast(view, read);
+  else hideToast();
+  $('count').textContent = unread;
+  $('count').hidden = !unread;
+}
+export const markRead = showCount;
+
 let shown; // what is on screen, so a change of language can redraw it
 export const redrawCard = () => shown && renderCard(...shown);
 
@@ -67,7 +111,10 @@ export function clearCard() {
   for (const id of ['action', 'arrive', 'walk', 'leaves', 'fromPf', 'toPf', 'nextName', 'nextNo', 'freshness', 'synced', 'clock']) $(id).textContent = '';
   $('times').hidden = false;
   $('freshness').hidden = false;
-  for (const id of ['undo', 'ask', 'backup', 'latest', 'history', 'ticket', 'offline']) $(id).hidden = true;
+  for (const id of ['undo', 'ask', 'backup', 'ticket', 'offline']) $(id).hidden = true;
+  $('alerts').replaceChildren();
+  $('none').hidden = false;
+  showCount();
 }
 
 /** `notice` names a banner about the connection, or is empty. */
@@ -118,14 +165,13 @@ export function renderCard(view, notice = '') {
   $('ticket').hidden = state !== 'miss';
   $('steps').replaceChildren(...(state === 'miss' ? ticketAdvice(view.linked, departed, settings.lang, Boolean(cancelled)).map(li) : []));
 
-  // Only the newest message is on screen; the rest are one tap away.
+  // Messages live behind the bell, newest first.
   const messages = [...view.alerts].reverse();
-  $('latest').hidden = !messages.length;
-  $('latest').replaceChildren(...(messages.length ? message(messages[0]) : []));
-  $('history').hidden = messages.length < 2;
-  $('alerts').replaceChildren(...messages.slice(1).map((a) => {
+  $('none').hidden = messages.length > 0;
+  $('alerts').replaceChildren(...messages.map((a) => {
     const item = document.createElement('li');
     item.append(...message(a));
     return item;
   }));
+  showCount();
 }

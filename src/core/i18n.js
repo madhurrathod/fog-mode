@@ -27,7 +27,7 @@ const STRINGS = {
   arrivedLate: ['Arrived {n} min late', '{n} मिनट देर से पहुँची'],
   lateBy: ['{n} min late', '{n} मिनट लेट'], onTime: ['On time', 'समय पर'], yourUpdate: ['(your update)', '(आपकी जानकारी)'],
   updated: ['updated {time}', 'अपडेट {time}'], nextDay: ['next day', 'अगले दिन'],
-  myTicket: ['What about my ticket?', 'मेरे टिकट का क्या होगा?'], earlier: ['Earlier messages', 'पुराने संदेश'],
+  myTicket: ['What about my ticket?', 'मेरे टिकट का क्या होगा?'], messages: ['Messages', 'संदेश'], noMessages: ['No messages yet.', 'अभी कोई संदेश नहीं।'],
   askDelay: ['No recent news. How late is your first train?', 'कोई नई खबर नहीं। आपकी पहली ट्रेन कितनी लेट है?'], other: ['Other', 'अन्य'],
   date: ['Travel date', 'यात्रा की तारीख'], today: ['Today', 'आज'], tomorrow: ['Tomorrow', 'कल'],
   checkDays: ['Check that your trains run on this date.', 'जाँच लें कि आपकी ट्रेनें इस तारीख को चलती हैं।'],

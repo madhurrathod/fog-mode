@@ -39,9 +39,8 @@ details[open] summary { margin-bottom:12px; }
 #synced { width:100%; font-size:.8rem; color:var(--muted); }
 #synced:empty { display:none; }
 
-#offline, #latest { border-radius:12px; padding:10px 14px; margin-bottom:10px; font-size:.9rem; }
+#offline { border-radius:12px; padding:10px 14px; margin-bottom:10px; font-size:.9rem; }
 #offline { background:#fef3c7; }
-#latest { background:#fff; border-left:4px solid var(--ink); }
 
 #verdict { --tone:#15803d; background:#fff; border-radius:18px; border-top:8px solid var(--tone); padding:20px; margin-bottom:10px; }
 #verdict[data-state=tight] { --tone:#b45309; }
@@ -78,13 +77,15 @@ legend { padding:0; margin-bottom:4px; font-size:.75rem; color:var(--muted); }
 .suggest p { padding:10px 12px; font-size:.85rem; color:var(--muted); }
 #trainName { margin:-4px 0 12px; font-size:.85rem; font-weight:600; }
 #trainName:empty { display:none; }
-#latest small, #alerts small { display:block; }
+#alerts small { display:block; }
 #freshness { margin-top:12px; font-size:.75rem; color:var(--muted); }
 ul { list-style:none; margin:0; padding:0; font-size:.9rem; }
 li { padding:8px 0; border-top:1px solid var(--line); }
 /* A field appears only once there is something to choose in it. */
 fieldset:has(#next:empty) { display:none; }
-#gear { margin-left:auto; min-width:44px; padding:0; border:0; background:none; font-size:1.3rem; }
+#bell { position:relative; margin-left:auto; min-width:44px; padding:0; border:0; background:none; display:grid; place-items:center; }
+#count { position:absolute; top:4px; right:2px; min-width:18px; height:18px; border-radius:99px; background:#b91c1c; color:#fff; font-size:.7rem; line-height:18px; }
+#gear { min-width:44px; padding:0; border:0; background:none; font-size:1.3rem; }
 #languages button[aria-pressed=true] { background:var(--ink); border-color:var(--ink); color:#fff; }
 #notify { margin-bottom:10px; }
 #notifyState { font-size:.85rem; color:var(--muted); text-align:center; margin-bottom:10px; }
@@ -98,3 +99,6 @@ body.is-demo .real { display:none; }
 #legFrom:empty { display:none; }
 #path { list-style:none; margin:14px 0 0; padding:0; }
 #path li { display:flex; gap:10px; align-items:center; font-weight:600; }
+#toast { position:fixed; top:64px; left:50%; transform:translateX(-50%); z-index:2; width:min(388px, calc(100% - 32px));
+  padding:10px 14px; text-align:left; font-size:.9rem; border-left:4px solid var(--ink); box-shadow:0 8px 20px rgb(0 0 0 / .15); }
+#toast small, #toast span { display:block; }

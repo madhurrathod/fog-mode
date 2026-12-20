@@ -8,6 +8,45 @@ import { alertText, LANGUAGES } from './i18n.js';
 
 export class InputError extends Error {}
 
+// What comes back from a phone is untrusted: keep only known fields of the expected type and size.
+const ALERT_KINDS = [...LEVELS, 'STALE', 'OFFLINE', 'DEADZONE', 'PLATFORM', 'BACKUP', 'CANCELLED_FIRST', 'CANCELLED_NEXT'];
+const DATA_TEXT = ['first', 'train', 'time', 'backup', 'backupTime', 'station'];
+const num = (v) => (Number.isFinite(v) ? v : null);
+const str = (v, max = 200) => (typeof v === 'string' ? v.slice(0, max) : null);
+const obj = (v) => (v && typeof v === 'object' ? v : {});
+
+function cleanData(data) {
+  const d = obj(data);
+  const clean = Object.fromEntries(DATA_TEXT.map((key) => [key, str(d[key])]));
+  for (const key of ['n', 'extra']) if (Number.isFinite(d[key])) clean[key] = d[key];
+  if (Array.isArray(d.changes)) {
+    clean.changes = d.changes.slice(0, 2).map(obj).map((c) => (
+      { arriving: c.arriving === true, name: str(c.name), before: num(c.before), after: num(c.after) }));
+  }
+  return clean;
+}
+
+const cleanAlerts = (alerts) => alerts.slice(-100).map(obj)
+  .filter((a) => ALERT_KINDS.includes(a.kind) && Number.isFinite(a.at))
+  .map((a) => ({ at: a.at, kind: a.kind, data: cleanData(a.data), text: str(a.text, 500) ?? '' }));
+
+const cleanState = (s) => ({
+  level: s.level,
+  pending: LEVELS.includes(s.pending) ? s.pending : null,
+  pendingCount: num(s.pendingCount) ?? 0,
+  pendingSince: num(s.pendingSince),
+  pendingEvidence: str(s.pendingEvidence, 40),
+  lastStaleAt: num(s.lastStaleAt),
+  offlineWarned: s.offlineWarned === true,
+});
+
+/** Entries for this journey's two trains only, each passed through `clean`, which returns null to drop one. */
+const perTrain = (trip, values, clean) => Object.fromEntries([trip.firstId, trip.nextId]
+  .map((id) => [id, clean(obj(values)[id])]).filter(([, value]) => value != null));
+const cleanReport = (r) => (r && Number.isFinite(r.observedAt) && r.delayMin >= 0 && r.delayMin <= 1440 && Number.isFinite(r.delayMin)
+  ? { delayMin: r.delayMin, observedAt: r.observedAt } : null);
+const cleanPlatform = (p) => (Number.isInteger(p) && p >= 1 && p <= 50 ? p : null);
+
 const GOOD_ENOUGH = 0.8;
 const PARALLEL_CHECKS = 50;
 const BACKUP_GONE_BELOW = 0.6; // lower than GOOD_ENOUGH, so the advice doesn't flip back and forth
@@ -264,8 +303,16 @@ export function createTripService({ repo, feed, notifier, section = null, validP
     if (!phone || !LEVELS.includes(phone.alertState?.level) || !Array.isArray(phone.alerts)) {
       throw new InputError('Invalid phone data.');
     }
-    const { alertState, alerts, userReports } = phone;
-    Object.assign(trip, { platforms: { ...trip.platforms, ...phone.platforms }, toldBackup: typeof phone.toldBackup === 'string' ? phone.toldBackup : trip.toldBackup, alertState, alerts: alerts.slice(-100), checked: true, cancelled: { first: phone.cancelled?.first === true, next: phone.cancelled?.next === true }, cancelTold: ['first', 'next'].includes(phone.cancelTold) ? phone.cancelTold : null, userReports: { ...userReports } });
+    Object.assign(trip, {
+      alertState: cleanState(phone.alertState),
+      alerts: cleanAlerts(phone.alerts),
+      userReports: perTrain(trip, phone.userReports, cleanReport),
+      platforms: { ...trip.platforms, ...perTrain(trip, phone.platforms, cleanPlatform) },
+      toldBackup: str(phone.toldBackup, 80) ?? trip.toldBackup,
+      cancelled: { first: phone.cancelled?.first === true, next: phone.cancelled?.next === true },
+      cancelTold: ['first', 'next'].includes(phone.cancelTold) ? phone.cancelTold : null,
+      checked: true,
+    });
     await repo.save(trip);
   }
 
@@ -287,6 +334,14 @@ export function createTripService({ repo, feed, notifier, section = null, validP
     await repo.save(trip);
   }
 
+  /** The passenger ended the journey: stop watching it and drop the phone's push address. */
+  async function endTrip(id) {
+    const trip = await load(id);
+    trip.done = true;
+    delete trip.push;
+    await repo.save(trip);
+  }
+
   async function setClock(id, now) {
     const trip = await load(id);
     if (!trip.scenarioId || trip.clock === now) return;
@@ -294,5 +349,5 @@ export function createTripService({ repo, feed, notifier, section = null, validP
     await repo.save(trip);
   }
 
-  return { setPush, setClock, createTrip, getTrip: load, listActive: () => repo.listActive(), checkTrip, reportDelay, sync, checkAll };
+  return { endTrip, setPush, setClock, createTrip, getTrip: load, listActive: () => repo.listActive(), checkTrip, reportDelay, sync, checkAll };
 }

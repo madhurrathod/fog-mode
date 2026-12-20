@@ -50,7 +50,6 @@ index trips by next check time.
 | Problem | Fix |
 |---|---|
 | The address is public, and anyone with a trip ID can read or change that trip | Sign-in and ownership checks, rate limits |
-| `sync` trusts what the phone sends | Validate every field |
 | Listing live trips scans the whole table | Index by next check time |
 | One Lambda run rechecks every journey | Queue (SQS) when it no longer fits in 30 seconds |
 | Two checks of one trip in different Lambdas can overwrite each other | Versioned writes |

@@ -1,5 +1,5 @@
 import { createPhone } from '/phone.js';
-import { renderCard, redrawCard, clearCard, clock, tidy, splitName } from '/card.js';
+import { renderCard, redrawCard, clearCard, markRead, forgetMessages, clock, tidy, splitName } from '/card.js';
 import { settings, save, tr, translatePage } from '/settings.js';
 import { LANGUAGES } from '/shared/core/i18n.js';
 import { pushSupported, subscribe } from '/push.js';
@@ -262,13 +262,15 @@ async function advance(minutes) {
 
 let watching; // the live journey, when not on the demo page
 
-// Three screens: form, answer, settings. The phone's own back button moves between them too.
+// Four screens: form, answer, messages, settings. The phone's own back button moves between them too.
 const hasJourney = () => Boolean(trip || watching);
 
 function showScreen(name) {
   $('setup').hidden = name !== 'setup';
   $('live').hidden = name !== 'result';
   $('settings').hidden = name !== 'settings';
+  $('inbox').hidden = name !== 'inbox';
+  markRead();
   $('gear').hidden = name === 'settings';
   $('back').hidden = name === 'setup' || (name === 'result' && Boolean(followId));
   $('resume').hidden = !hasJourney();
@@ -289,6 +291,8 @@ addEventListener('popstate', () => {
 });
 $('back').onclick = () => history.back();
 $('gear').onclick = () => openScreen('settings');
+$('bell').onclick = () => openScreen('inbox');
+$('toast').onclick = () => openScreen('inbox');
 $('resume').onclick = openResult;
 
 /** Redraws everything that has words in it. */
@@ -369,13 +373,26 @@ function startWatching(tripId, keep = true) {
   openResult();
 }
 
+/** Tells the server to stop sending for this journey, and clears what it already put on this phone. */
+function closeTrip(id) {
+  if (!id) return;
+  api(`/api/trips/${id}/end`, {}).catch(() => {});
+  navigator.serviceWorker?.getRegistration()
+    .then((registration) => registration?.getNotifications({ tag: id }))
+    .then((shownNow) => shownNow?.forEach((n) => n.close()))
+    .catch(() => {});
+}
+
 function endJourney() {
   stop();
+  closeTrip(savedJourney()?.tripId ?? trip?.id);
+  offerNotifications(null);
   watching?.stop();
   watching = null;
   trip = null;
   phone = null;
   forgetJourney();
+  forgetMessages();
   resetForm();
   if (history.state?.screen === 'result') history.back();
   showScreen('setup');

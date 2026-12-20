@@ -264,3 +264,38 @@ test('a journey booked ahead stays quiet until the day and is not thrown away ea
     await assert.rejects(service.createTrip({ firstId: 'D101', nextId: 'D201', date }), /travel date/);
   }
 });
+
+test('data sent back by a phone is kept only if it is well formed', async () => {
+  const repo = createMemoryRepo();
+  const service = createTripService({ repo, feed: mockFeed, notifier: { send: async () => {} } });
+  const trip = await service.createTrip({ firstId: 'D101', nextId: 'D201' });
+  const good = { at: 990, kind: 'PLATFORM', data: { n: 9, changes: [{ arriving: true, name: 'x', before: 1, after: 2 }] }, text: 'ok' };
+  await service.sync(trip.id, {
+    alertState: { level: 'AT_RISK', junk: 'y'.repeat(5000) },
+    alerts: [good, null, 'bad', { at: 1, kind: 'NOPE' }, { at: 2, kind: 'SAFE', data: { train: {}, changes: 'boom', extra: 'z' }, text: 'w'.repeat(5000) }],
+    userReports: { D101: { delayMin: 20, observedAt: 980, extra: 1 }, D201: { delayMin: -5, observedAt: 980 }, other: { delayMin: 1, observedAt: 1 } },
+    platforms: { D101: 3, D201: 'seven', other: 2 },
+    toldBackup: { nope: true },
+  });
+  const saved = await repo.get(trip.id);
+  assert.equal(saved.alertState.junk, undefined);
+  assert.deepEqual(saved.alerts.map((a) => a.kind), ['PLATFORM', 'SAFE']);
+  assert.equal(saved.alerts[0].data.changes[0].after, 2);
+  assert.equal(saved.alerts[1].text.length, 500);
+  assert.equal(saved.alerts[1].data.changes, undefined);
+  assert.doesNotThrow(() => saved.alerts.forEach((a) => alertText('en', a.kind, a.data)));
+  assert.deepEqual(saved.userReports, { D101: { delayMin: 20, observedAt: 980 } });
+  assert.deepEqual(saved.platforms, { D101: 3 });
+  assert.equal(saved.toldBackup, null);
+  await assert.rejects(service.sync(trip.id, { alertState: { level: 'HACK' }, alerts: [] }), /Invalid phone data/);
+});
+
+test('an ended journey is no longer watched or notified', async () => {
+  const repo = createMemoryRepo();
+  const service = createTripService({ repo, feed: mockFeed, notifier: { send: async () => {} }, validPush: () => true });
+  const trip = await service.createTrip({ firstId: 'D101', nextId: 'D201' });
+  await service.setPush(trip.id, { endpoint: 'https://example.test/x', keys: { p256dh: 'a', auth: 'b' } });
+  await service.endTrip(trip.id);
+  assert.equal((await repo.get(trip.id)).push, undefined);
+  assert.deepEqual(await repo.listActive(), []);
+});

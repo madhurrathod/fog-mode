@@ -75,9 +75,13 @@ export function createApi({ service, pushKey }) {
       const trip = await service.createTrip(body);
       return json(201, { id: trip.id });
     }
-    const match = path.match(/^\/api\/trips\/([\w-]+)\/(check|report|pack|sync|push)$/);
+    const match = path.match(/^\/api\/trips\/([\w-]+)\/(check|report|pack|sync|push|end)$/);
     if (!match) return notFound();
     const [, id, action] = match;
+    if (action === 'end') {
+      await inTurn(id, () => service.endTrip(id));
+      return json(200, { ok: true });
+    }
     if (action === 'push') {
       await inTurn(id, () => service.setPush(id, body.subscription));
       return json(200, { ok: true });

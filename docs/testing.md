@@ -1,7 +1,7 @@
 # Testing
 
 ## Done
-`npm test` runs 32 tests (`test/rail.test.js` needs the built data):
+`npm test` runs 34 tests (`test/rail.test.js` needs the built data):
 - Risk model: delay, pace, coach position, peak hours, old reports.
 - Alerts: confirmation, no flapping, urgent cases, outage and dead zone messages.
 - Scripted evenings behave as described.

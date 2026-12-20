@@ -13,8 +13,13 @@
     <button type="button" id="back" data-label="back" hidden>←</button>
     <h1>Fog Mode</h1>
     <span class="tag demo">Demo</span>
+    <button type="button" id="bell" data-label="messages">
+      <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 8 2.5 8h-17S6 15 6 9"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg>
+      <span id="count" hidden></span></button>
     <button type="button" id="gear" data-label="settings">⚙</button>
   </header>
+
+  <button type="button" id="toast" role="status" hidden></button>
 
   <form id="setup">
     <button type="button" id="resume" data-t="resume" hidden></button>
@@ -109,18 +114,10 @@
       </div>
     </div>
 
-    <button type="button" id="notify" class="primary" data-t="notify" hidden></button>
-    <p id="notifyState" role="status"></p>
-    <p id="latest" role="status" hidden></p>
 
     <details id="ticket" class="panel" hidden>
       <summary data-t="myTicket">What about my ticket?</summary>
       <ul id="steps"></ul>
-    </details>
-
-    <details id="history" class="panel" hidden>
-      <summary data-t="earlier">Earlier messages</summary>
-      <ul id="alerts"></ul>
     </details>
 
     <details id="correct" class="panel">
@@ -136,6 +133,16 @@
     </details>
 
     <button type="button" id="end" class="link" data-t="endJourney">End journey</button>
+  </section>
+
+  <section id="inbox" hidden>
+    <button type="button" id="notify" class="primary" data-t="notify" hidden></button>
+    <p id="notifyState" role="status"></p>
+    <div class="panel">
+      <span class="label" data-t="messages">Messages</span>
+      <p id="none" data-t="noMessages">No messages yet.</p>
+      <ul id="alerts"></ul>
+    </div>
   </section>
 
   <section id="settings" hidden>
