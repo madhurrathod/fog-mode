@@ -2,6 +2,7 @@ import { alertText } from '../src/core/i18n.js';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createFamilyShare, familyText, DAILY_CAP } from '../src/familyShare.js';
 import { liveMinute } from '../src/core/time.js';
 import { createSqliteRepo } from '../src/adapters/sqliteRepo.js';
 import { ticketAdvice } from '../src/core/ticket.js';
@@ -298,4 +299,48 @@ test('an ended journey is no longer watched or notified', async () => {
   await service.endTrip(trip.id);
   assert.equal((await repo.get(trip.id)).push, undefined);
   assert.deepEqual(await repo.listActive(), []);
+});
+
+test('family sharing is limited, speaks only of what matters, and ends with the journey', async () => {
+  const repo = createMemoryRepo();
+  const mail = [];
+  const mailer = {
+    invite: async (id, email) => { mail.push(['invite', email]); return id; },
+    send: async (_, text) => mail.push(['send', text]),
+    close: async () => mail.push(['close']),
+  };
+  const family = createFamilyShare({ repo, mailer, today: () => '2026-12-20' });
+  const service = createTripService({ repo, feed: mockFeed, notifier: { send: (trip, alert) => family.send(trip, alert) } });
+  const make = () => service.createTrip({ firstId: 'D101', nextId: 'D201' });
+
+  const trip = await make();
+  await assert.rejects(family.invite(trip.id, 'not-an-address'), /valid email/);
+  await family.invite(trip.id, ' Home@Example.test ');
+  assert.deepEqual(mail, [['invite', 'home@example.test']]);
+  assert.doesNotMatch(JSON.stringify(await repo.get(trip.id)), /example\.test/);
+  await assert.rejects(family.invite(trip.id, 'other@example.test'), /already shared/);
+  await assert.rejects(family.invite((await make()).id, 'home@example.test'), /already asked today/);
+
+  await service.reportDelay(trip.id, 'cancelled', 960, 'next');
+  assert.equal(mail.at(-1)[0], 'send');
+  assert.match(mail.at(-1)[1], /cancelled or blocked/);
+  assert.equal(familyText(trip, { kind: 'STALE', data: {} }), null);
+
+  await family.stop(trip.id);
+  assert.deepEqual(mail.at(-1), ['close']);
+  assert.equal((await repo.get(trip.id)).family, undefined);
+  await assert.rejects(family.invite(trip.id, 'third@example.test'), /already used/);
+
+  for (let i = 1; i < DAILY_CAP; i += 1) await family.invite((await make()).id, `p${i}@example.test`);
+  await assert.rejects(family.invite((await make()).id, 'last@example.test'), /limit for today/);
+});
+
+test('the saved database holds a limit across a restart', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'fog-'));
+  const path = join(folder, 'trips.db');
+  const until = Date.now() + 60_000;
+  assert.ok(await createSqliteRepo(path).claim('k', 2, until));
+  assert.ok(await createSqliteRepo(path).claim('k', 2, until));
+  assert.ok(!await createSqliteRepo(path).claim('k', 2, until));
+  rmSync(folder, { recursive: true });
 });

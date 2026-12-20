@@ -59,7 +59,7 @@ bash scripts/aws-deploy.sh    # prints the HTTPS address; run again to update
 bash scripts/aws-remove.sh    # deletes everything it created
 ```
 
-Deployed to ap-south-1. SNS is not connected. See [docs/scaling.md](docs/scaling.md).
+Deployed to ap-south-1. SNS sends the optional family emails. See [docs/scaling.md](docs/scaling.md).
 
 ## Planned, not built
 - A hand-checked list of Vande Bharat trains.

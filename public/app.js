@@ -348,9 +348,23 @@ let notifyTrip; // the journey the notification button belongs to
 
 function offerNotifications(tripId) {
   notifyTrip = tripId;
+  $('family').reset();
+  $('family').hidden = !tripId; // only the passenger's own journey can be shared
+  $('familyFields').hidden = false;
+  $('familyState').textContent = '';
   $('notify').hidden = !tripId || !pushSupported();
   $('notifyState').textContent = '';
 }
+$('family').onsubmit = async (e) => {
+  e.preventDefault();
+  try {
+    await api(`/api/trips/${notifyTrip}/family`, { email: $('email').value });
+    $('familyFields').hidden = true;
+    $('familyState').textContent = tr('familyAsked');
+  } catch (err) {
+    $('familyState').textContent = err.message;
+  }
+};
 $('notify').onclick = async () => {
   const ok = await subscribe(notifyTrip).catch(() => false);
   $('notify').hidden = ok;

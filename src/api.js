@@ -25,7 +25,7 @@ const time = (value) => {
   return value;
 };
 
-export function createApi({ service, pushKey }) {
+export function createApi({ service, pushKey, family }) {
   // One change at a time per trip, so a timer and a request can't overwrite each other.
   const queues = new Map();
   function inTurn(id, task) {
@@ -75,11 +75,19 @@ export function createApi({ service, pushKey }) {
       const trip = await service.createTrip(body);
       return json(201, { id: trip.id });
     }
-    const match = path.match(/^\/api\/trips\/([\w-]+)\/(check|report|pack|sync|push|end)$/);
+    const match = path.match(/^\/api\/trips\/([\w-]+)\/(check|report|pack|sync|push|end|family)$/);
     if (!match) return notFound();
     const [, id, action] = match;
     if (action === 'end') {
-      await inTurn(id, () => service.endTrip(id));
+      await inTurn(id, async () => {
+        // A failure to close the email channel must not keep the journey running.
+        await family.stop(id).catch((error) => console.error('Family sharing:', error.message));
+        await service.endTrip(id);
+      });
+      return json(200, { ok: true });
+    }
+    if (action === 'family') {
+      await inTurn(id, () => family.invite(id, body.email));
       return json(200, { ok: true });
     }
     if (action === 'push') {
@@ -88,7 +96,7 @@ export function createApi({ service, pushKey }) {
     }
     if (action === 'pack') {
       // Everything saved on the phone before the signal goes. The push address stays on the server.
-      const { push, ...trip } = await service.getTrip(id);
+      const { push, family: shared, ...trip } = await service.getTrip(id);
       const first = await railFeed.getTrain(trip.firstId);
       const next = await railFeed.getTrain(trip.nextId);
       const backups = await railFeed.getConnections(first.to, next.to, first.arr);

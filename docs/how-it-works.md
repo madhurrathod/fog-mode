@@ -50,6 +50,12 @@ A ticket does not let you board a later train, so every backup is labelled "need
   [TDR rules](https://www.confirmroute.com/guides/missed-train-boarding-point-change-and-tdr-rules).
   **Check it against official IRCTC rules before real use.**
 
+## Share with family
+Under the bell, the passenger can enter one family email per journey. SNS asks that address to confirm, and sends
+nothing else until it does. Each journey has its own topic, deleted when the journey is ended. An address can be asked
+once a day and the whole app 20 times a day. The app stores a hash of the address, not the address. Messages are sent
+for risk changes, cancellations, a changed backup and dead zones.
+
 ## Travel date
 The passenger picks the day they board the first train (today by default). Before that day the screen shows the date
 and sends no delay alerts; a cancellation they report is still shown. The journey is kept until two days after it ends.

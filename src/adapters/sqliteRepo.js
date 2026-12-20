@@ -12,7 +12,12 @@ export function createSqliteRepo(path = fileURLToPath(new URL('../../data/trips.
   const db = new DatabaseSync(path);
   db.exec(`PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;
     CREATE TABLE IF NOT EXISTS trips (id TEXT PRIMARY KEY, done INTEGER NOT NULL, createdAt INTEGER NOT NULL, body TEXT NOT NULL);
-    CREATE INDEX IF NOT EXISTS active ON trips (done);`);
+    CREATE INDEX IF NOT EXISTS active ON trips (done);
+    CREATE TABLE IF NOT EXISTS limits (key TEXT PRIMARY KEY, used INTEGER NOT NULL, until INTEGER NOT NULL);`);
+  db.prepare('DELETE FROM limits WHERE until < ?').run(Date.now());
+  // One statement, so two requests at once can't both take the last place.
+  const take = db.prepare(`INSERT INTO limits VALUES (?, 1, ?)
+    ON CONFLICT (key) DO UPDATE SET used = used + 1 WHERE used < ?`);
   // A journey booked ahead carries its own, later, expiry.
   db.prepare("DELETE FROM trips WHERE createdAt < ? AND COALESCE(json_extract(body, '$.keepUntil'), 0) < ?")
     .run(Date.now() - KEEP_MS, Date.now());
@@ -23,6 +28,7 @@ export function createSqliteRepo(path = fileURLToPath(new URL('../../data/trips.
   const active = db.prepare('SELECT body FROM trips WHERE done = 0');
 
   return {
+    async claim(key, max, until) { return take.run(key, until, max).changes === 1; },
     async get(id) { const row = read.get(id); return row ? JSON.parse(row.body) : null; },
     async save(trip) { write.run(trip.id, trip.done ? 1 : 0, trip.createdAt, JSON.stringify(trip)); },
     async listActive() { return active.all().map((row) => JSON.parse(row.body)); },

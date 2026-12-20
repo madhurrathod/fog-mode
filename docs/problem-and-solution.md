@@ -70,6 +70,10 @@ It must be a direct train to your destination, leaving after your planned one (o
 cancelled), with a good chance that you catch it. Once you have been told about one, the app sticks with it unless it
 starts to look poor. It always says that you **need a new ticket**.
 
+## Keeping family informed
+Tap the bell and enter a family member's email. After they confirm, they are told if the connection becomes risky or a
+train is reported cancelled. No sign-up is needed. Ending the journey stops the emails.
+
 ## What it does not do yet
 - **No live train data.** On a real journey it assumes the first train is 15 minutes late until you say otherwise.
   The delays in the demo are made up.

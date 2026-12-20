@@ -88,6 +88,8 @@ fieldset:has(#next:empty) { display:none; }
 #gear { min-width:44px; padding:0; border:0; background:none; font-size:1.3rem; }
 #languages button[aria-pressed=true] { background:var(--ink); border-color:var(--ink); color:#fff; }
 #notify { margin-bottom:10px; }
+#familyState { font-size:.85rem; color:var(--muted); }
+#familyState:empty { display:none; }
 #notifyState { font-size:.85rem; color:var(--muted); text-align:center; margin-bottom:10px; }
 #notifyState:empty { display:none; }
 /* One card per train: A to B, then B to C. Full width, so station names fit. */

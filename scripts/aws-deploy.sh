@@ -30,7 +30,11 @@ if ! aws iam get-role --role-name "$ROLE" >/dev/null 2>&1; then
   sleep 15 # a new role takes a moment to become usable
 fi
 aws iam put-role-policy --role-name "$ROLE" --policy-name table --policy-document \
-  "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":[\"dynamodb:GetItem\",\"dynamodb:PutItem\",\"dynamodb:Scan\"],\"Resource\":\"arn:aws:dynamodb:$AWS_REGION:$ACCOUNT:table/$TABLE\"}]}"
+  "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":[\"dynamodb:GetItem\",\"dynamodb:PutItem\",\"dynamodb:UpdateItem\",\"dynamodb:Scan\"],\"Resource\":\"arn:aws:dynamodb:$AWS_REGION:$ACCOUNT:table/$TABLE\"}]}"
+
+# Family emails: only topics this app names itself, never any other.
+aws iam put-role-policy --role-name "$ROLE" --policy-name family --policy-document \
+  "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":[\"sns:CreateTopic\",\"sns:Subscribe\",\"sns:Publish\",\"sns:DeleteTopic\"],\"Resource\":\"arn:aws:sns:$AWS_REGION:$ACCOUNT:fog-mode-family-*\"}]}"
 
 echo "3/5 Package"
 mkdir -p build
@@ -40,7 +44,7 @@ zip -qr build/lambda.zip package.json src public data/processed
 node --input-type=module -e '
   import { writeFileSync } from "node:fs";
   import { loadVapidKey } from "./src/vapid.js";
-  const variables = { STORE: "dynamodb", TRIPS_TABLE: process.argv[1], TZ: "Asia/Kolkata", VAPID_KEY: JSON.stringify(loadVapidKey({})) };
+  const variables = { STORE: "dynamodb", FAMILY: "sns", TRIPS_TABLE: process.argv[1], TZ: "Asia/Kolkata", VAPID_KEY: JSON.stringify(loadVapidKey({})) };
   if (process.argv[2]) variables.VAPID_SUBJECT = process.argv[2];
   writeFileSync("build/env.json", JSON.stringify({ Variables: variables }), { mode: 0o600 });
 ' "$TABLE" "$(aws lambda get-function-url-config --function-name "$NAME" --query FunctionUrl --output text 2>/dev/null || true)"

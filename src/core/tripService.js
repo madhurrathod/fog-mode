@@ -267,7 +267,7 @@ export function createTripService({ repo, feed, notifier, section = null, validP
     for (const sent of [platformAlert, alert]) if (sent) await notifier.send(trip, sent);
 
     return {
-      tripId: trip.id, cancelled, upcoming, date: trip.date ?? null,
+      tripId: trip.id, family: Boolean(trip.family), cancelled, upcoming, date: trip.date ?? null,
       path: [trip.places?.from ?? first.from, station.name, trip.places?.to ?? next.to], linked: trip.linked, now, first, next, station, result, departed,
       level: trip.alertState.level,
       options, best,

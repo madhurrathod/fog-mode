@@ -165,6 +165,10 @@ export function renderCard(view, notice = '') {
   $('ticket').hidden = state !== 'miss';
   $('steps').replaceChildren(...(state === 'miss' ? ticketAdvice(view.linked, departed, settings.lang, Boolean(cancelled)).map(li) : []));
 
+  if (view.family) {
+    $('familyFields').hidden = true;
+    $('familyState').textContent ||= tr('familyOn');
+  }
   // Messages live behind the bell, newest first.
   const messages = [...view.alerts].reverse();
   $('none').hidden = messages.length > 0;
