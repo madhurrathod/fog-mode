@@ -7,13 +7,16 @@ Locally: one process, SQLite, live updates over Server-Sent Events, no login.
 On AWS: deployed in Mumbai. This new account allows only 10 requests to run at once; 20 sent together got half refused.
 
     Phone ── Lambda function URL (HTTPS) ── DynamoDB
-                     ▲                          
-    EventBridge (every minute) ── recheck live journeys ── Web Push ── phone
+                     ▲    │
+                     │    ├── Web Push ── passenger's phone
+                     │    └── SNS ── family email
+    EventBridge (every minute) ── recheck live journeys
 
 - One Lambda serves the pages, the API and the scheduled rechecks. Region: ap-south-1 (Mumbai).
 - Lambda can't hold a stream open, so screens ask again every 15 seconds.
-- DynamoDB deletes journeys after two days.
-- SNS is optional and off by default (`NOTIFIER=sns`, `TOPIC_ARN`, plus `sns:Publish` on the role).
+- DynamoDB deletes journeys two days after they end.
+- SNS sends the family emails (`FAMILY=sns`), with one topic per journey and address. The role may only touch topics
+  named `fog-mode-family-*`.
 
 ## Later
 - **Fetch each train once** and share it, so feed calls grow with trains, not passengers.
@@ -53,6 +56,7 @@ index trips by next check time.
 | Listing live trips scans the whole table | Index by next check time |
 | One Lambda run rechecks every journey | Queue (SQS) when it no longer fits in 30 seconds |
 | Two checks of one trip in different Lambdas can overwrite each other | Versioned writes |
-| Times assume the trip is today | Store the travel date |
+| Family confirmation requests can be triggered by anyone, within daily limits | Sign-in and a bot check |
+| Topics of journeys never ended are left behind | Delete them on a schedule |
 | A failed notification is not retried | Retry queue |
 | The push private key is a Lambda environment variable | Keep it in Secrets Manager |

@@ -68,14 +68,17 @@ is entered as a delay. **It is running. Undo** takes it back.
 
 ## Delivery and saved journeys
 - The server pushes each result to every screen watching a trip (Server-Sent Events).
-- It rechecks real journeys every 30 seconds, whether or not a screen is open.
-- Trips are saved to a SQLite database (`data/trips.db`), only when something changes. Trips older than two days are
-  removed when the server starts.
+- It rechecks real journeys whether or not a screen is open: every 30 seconds locally, every minute on AWS
+  (EventBridge). On AWS, open screens also ask again every 15 seconds.
+- Trips are saved only when something changes: to SQLite (`data/trips.db`) locally and DynamoDB on AWS. A trip is
+  kept until two days after the journey.
 - The phone saves the latest result and what it needs to calculate. A service worker lets the page reopen offline.
   When the connection returns, the phone's state is sent back to the server.
 - **Push notifications:** one tap on "Notify me on this phone" sends that journey's alerts to that phone, even with the
   app closed. No email or sign-up. Needs HTTPS (or localhost); on iPhone the app must first be added to the home screen.
-  Delivery has been tested in code, not yet on a real device.
+  Delivery has been tested in code, not yet confirmed on a real device.
+- **Messages:** a new message appears for 6 seconds, then stays under the bell with an unread count.
+- **End journey** clears the messages, stops the server watching it and ends family sharing.
 
 ## Platform changes
 A report may carry a platform. When it differs from the last one seen, the time to change is recalculated and you get
@@ -100,7 +103,7 @@ a message. A platform is kept if a later report omits it.
   The timetable stays available. Feed calls time out after 3 seconds.
 - **Phone has no signal (dead zone):** warned up to 15 min before. The browser runs the same `src/core` code on saved
   data, using that stretch's usual time loss instead of the general rule, then syncs.
-  The page must already be open: it cannot load without a network.
+  Once the app has been opened with a network, a service worker lets it open again without one.
 
 ## The simulation
 A real evening takes hours, so `/demo` keeps a pretend clock. Each step moves it 5 minutes, and the server (or the

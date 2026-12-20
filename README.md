@@ -1,7 +1,9 @@
 # Fog Mode
 
 You're taking two trains and the first is running late. Fog Mode tells you whether you'll make the connection,
-alerts you when that changes, and suggests a later train.
+alerts you when that changes, suggests a later train, and can keep your family informed by email.
+
+Built on AWS **Lambda, DynamoDB, EventBridge and SNS**.
 
 ## Why this, when train trackers exist
 Apps such as Where is my Train already show where your train is and which platform it uses. Fog Mode doesn't try to
@@ -28,13 +30,14 @@ Node 22.13 or newer (it uses the built-in SQLite, which may print an "experiment
   and it still shows (and keeps estimating) if the connection drops. There is **no live feed yet**, so on the real
   clock it assumes the first train is 15 minutes late (and says so) unless you correct the delay.
 - **`/demo` for judges.** A pretend clock with simulated delays and platform changes. Click an example, choose
-  **Running late, then the platform changes**, press **Watch my connection**, then **Open passenger screen** and
+  **Running late, then the platform changes**, press **Watch my connection**, then **Passenger view ↗** and
   press **Play** on the demo page. The passenger screen updates by itself.
 
 ## Documents
 | File | What's in it |
 |---|---|
 | [docs/problem-and-solution.md](docs/problem-and-solution.md) | **Start here.** The problem and every situation, in plain words |
+| [docs/product-guide.md](docs/product-guide.md) | Every feature, with use case, flow, architecture and data diagrams |
 | [docs/how-it-works.md](docs/how-it-works.md) | Prediction, alerts, outages, simulation |
 | [docs/data.md](docs/data.md) | Sources, licence, cleaning, gaps |
 | [docs/scaling.md](docs/scaling.md) | AWS plan, servers, failures, security |
@@ -45,7 +48,8 @@ Node 22.13 or newer (it uses the built-in SQLite, which may print an "experiment
 |---|---|
 | `src/core/` | Risk, transfer time, alert rules. No AWS, no HTTP |
 | `src/adapters/` | Timetable feed, storage, notifications |
-| `src/aws/` | Lambda handler, DynamoDB and optional SNS. Runs on AWS |
+| `src/aws/` | Lambda handler, DynamoDB storage and SNS email |
+| `src/familyShare.js` | Family email sharing and its limits |
 | `src/container.js` | Chooses the adapters |
 | `src/api.js` | Every request, shared by the local server and Lambda |
 | `src/server.js` | Local web server |

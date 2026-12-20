@@ -5,12 +5,16 @@
 - Risk model: delay, pace, coach position, peak hours, old reports.
 - Alerts: confirmation, no flapping, urgent cases, outage and dead zone messages.
 - Scripted evenings behave as described.
-- Four real journeys run through all five simulations.
+- Four real journeys run through all six simulations.
 - Backups leave after the planned train, and a changed backup is announced.
 - A platform change is announced once.
 - Push encryption matches the worked example in RFC 8291; only real push services are accepted.
 - The Lambda handler, called with made-up events and in-memory storage.
 - Backups say they need a new ticket, and ticket advice follows the linked answer.
+- Asking for the delay, cancelling and undoing a cancellation.
+- Travel dates: quiet until the day, kept until after it, invalid dates refused.
+- Junk data sent back by a phone is dropped; an ended journey is no longer watched.
+- Family sharing limits and messages, with a stand-in for email.
 
 Checked by hand in a browser: both screens, a phone-sized passenger screen, stopping and restarting the server
 (saved journey still shown, then reconnected), and a second screen following the demo.
@@ -21,9 +25,10 @@ Timings are in [scaling.md](scaling.md). Data load is about 55 ms and memory abo
 ## Not done
 - No load or stress test.
 - No accuracy check: we have no record of real delays to compare with.
-- On AWS only a few manual checks: pages, one journey, a delay update and the scheduled run.
-- No push notification received on a real device or browser.
-- No automated tests for the web server, live updates, service worker, phone sync, or slow networks.
+- On AWS only manual checks: pages, journeys, delay and cancellation reports, the scheduled run, permissions, and a
+  family confirmation email received. A family journey-update email has not been confirmed.
+- Phone notifications are not confirmed on a real device.
+- No automated tests for the web server, live updates, service worker, the screens, or slow networks.
 - No test with real passengers on whether the wording is understood.
 
 ## Plan

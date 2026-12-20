@@ -70,6 +70,9 @@ It must be a direct train to your destination, leaving after your planned one (o
 cancelled), with a good chance that you catch it. Once you have been told about one, the app sticks with it unless it
 starts to look poor. It always says that you **need a new ticket**.
 
+## Messages
+A new message shows for a few seconds, then stays under the bell icon until you end the journey.
+
 ## Keeping family informed
 Tap the bell and enter a family member's email. After they confirm, they are told if the connection becomes risky or a
 train is reported cancelled. No sign-up is needed. Ending the journey stops the emails.
@@ -83,7 +86,7 @@ train is reported cancelled. No sign-up is needed. Ending the journey stops the 
 - **Change times are estimates.** Most station layouts are invented.
 - **Signal dead zones are only simulated.** There is no real coverage map.
 - **The percentages and limits are reasoned guesses**, not tested against real delays.
-- **Phone notifications have not been tried on a real device.**
+- **Phone notifications have not been confirmed on a real device.**
 - **The Hindi wording and ticket advice need checking.**
 
 ## Try it
