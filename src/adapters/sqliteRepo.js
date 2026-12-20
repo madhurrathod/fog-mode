@@ -13,7 +13,9 @@ export function createSqliteRepo(path = fileURLToPath(new URL('../../data/trips.
   db.exec(`PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;
     CREATE TABLE IF NOT EXISTS trips (id TEXT PRIMARY KEY, done INTEGER NOT NULL, createdAt INTEGER NOT NULL, body TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS active ON trips (done);`);
-  db.prepare('DELETE FROM trips WHERE createdAt < ?').run(Date.now() - KEEP_MS);
+  // A journey booked ahead carries its own, later, expiry.
+  db.prepare("DELETE FROM trips WHERE createdAt < ? AND COALESCE(json_extract(body, '$.keepUntil'), 0) < ?")
+    .run(Date.now() - KEEP_MS, Date.now());
 
   const read = db.prepare('SELECT body FROM trips WHERE id = ?');
   const write = db.prepare(`INSERT INTO trips VALUES (?, ?, ?, ?)

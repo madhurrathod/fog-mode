@@ -22,7 +22,7 @@ export function watch(tripId, { keep = true, onGone = () => {} } = {}) {
   let phone = null;
   let timer = null;
 
-  const now = () => liveMinute(new Date(), journey.view.first.dep, journey.view.next.dep);
+  const now = () => liveMinute(new Date(), journey.view.first.dep, journey.view.next.dep, journey.view.date);
   const save = () => { if (keep) localStorage.setItem(KEY, JSON.stringify(journey)); };
   const lost = () => 'offline';
 
@@ -100,7 +100,8 @@ export function watch(tripId, { keep = true, onGone = () => {} } = {}) {
   return {
     async report(delayMin, which) {
       if (timer) return estimate([delayMin, now(), which]);
-      await post(`/api/trips/${tripId}/report`, { delayMin, which, now: now() });
+      // Show the answer at once: in the cloud the stream only brings it up to 15 seconds later.
+      await received(await post(`/api/trips/${tripId}/report`, { delayMin, which, now: now() }));
     },
     stop() {
       stopped = true;

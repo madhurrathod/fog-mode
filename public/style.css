@@ -83,9 +83,18 @@ legend { padding:0; margin-bottom:4px; font-size:.75rem; color:var(--muted); }
 ul { list-style:none; margin:0; padding:0; font-size:.9rem; }
 li { padding:8px 0; border-top:1px solid var(--line); }
 /* A field appears only once there is something to choose in it. */
-label:has(> select:empty), fieldset:has(#next:empty) { display:none; }
+fieldset:has(#next:empty) { display:none; }
 #gear { margin-left:auto; min-width:44px; padding:0; border:0; background:none; font-size:1.3rem; }
 #languages button[aria-pressed=true] { background:var(--ink); border-color:var(--ink); color:#fff; }
 #notify { margin-bottom:10px; }
 #notifyState { font-size:.85rem; color:var(--muted); text-align:center; margin-bottom:10px; }
 #notifyState:empty { display:none; }
+/* One card per train: A to B, then B to C. Full width, so station names fit. */
+.leg { display:flex; align-items:center; gap:8px; margin:0 0 12px; font-size:.95rem; }
+.leg b, #path b { flex:none; display:grid; place-items:center; width:22px; height:22px; border-radius:99px; background:var(--ink); color:#fff; font-size:.75rem; }
+body.is-demo .real { display:none; }
+.hint { font-size:.8rem; color:var(--muted); margin-top:8px; }
+#legFrom { margin-bottom:10px; font-size:.9rem; font-weight:600; }
+#legFrom:empty { display:none; }
+#path { list-style:none; margin:14px 0 0; padding:0; }
+#path li { display:flex; gap:10px; align-items:center; font-weight:600; }

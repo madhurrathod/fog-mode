@@ -2,7 +2,7 @@
 import { assess } from './risk.js';
 import { PACE } from './transfer.js';
 import { decide, initialAlertState, LEVELS } from './alerts.js';
-import { toClock } from './time.js';
+import { toClock, daysSince } from './time.js';
 import { LINKED } from './ticket.js';
 import { alertText, LANGUAGES } from './i18n.js';
 
@@ -18,7 +18,7 @@ const newest = (reports) => reports.filter(Boolean)
 
 // `section` is set only on the phone while it is inside a dead zone.
 export function createTripService({ repo, feed, notifier, section = null, validPush = () => false }) {
-  async function createTrip({ firstId, nextId, pace = 'normal', fromCoach = null, toCoach = null, linked = 'unsure', lang = 'en', scenarioId = null }) {
+  async function createTrip({ firstId, nextId, pace = 'normal', fromCoach = null, toCoach = null, linked = 'unsure', lang = 'en', scenarioId = null, date = null }) {
     const first = await feed.getTrain(firstId);
     const next = await feed.getTrain(nextId);
     if (!first || !next) throw new InputError('Pick both trains.');
@@ -30,9 +30,26 @@ export function createTripService({ repo, feed, notifier, section = null, validP
         throw new InputError(`Coach must be between 1 and ${train.coaches}, or left blank.`);
       }
     }
+    if (date != null) {
+      // Yesterday is allowed, for an overnight journey already under way.
+      const ahead = /^\d{4}-\d{2}-\d{2}$/.test(date) ? -daysSince(new Date(), date) : NaN;
+      if (!(ahead >= -1 && ahead <= 120)) throw new InputError('Pick a travel date from today to four months ahead.');
+    }
     if (next.dep <= first.arr) throw new InputError('The second train leaves before the first one arrives.');
 
+    // Kept on the trip so the phone can show the route without a network.
+    const places = {
+      from: (await feed.getStation(first.from))?.name ?? first.from,
+      to: (await feed.getStation(next.to))?.name ?? next.to,
+    };
+
+    // Kept for two days after the journey ends, which may be long after it was set up.
+    const ends = date ? Date.parse(`${date}T00:00:00`) + next.dep * 60_000 : 0;
+
     const trip = {
+      date,
+      keepUntil: Math.max(Date.now(), ends) + 2 * 24 * 60 * 60 * 1000,
+      places,
       id: crypto.randomUUID(),
       createdAt: Date.now(),
       platforms: {},      // last platform seen per train, to notice a change
@@ -132,6 +149,7 @@ export function createTripService({ repo, feed, notifier, section = null, validP
       first, next, station, pace: trip.pace, fromCoach: trip.fromCoach, toCoach: trip.toCoach,
       firstReport, nextReport: two.report, section, now,
     });
+    const upcoming = Boolean(trip.date) && now < 0; // the travel day hasn't started
     result.offlineMin = offline ? now - trip.offlineSince : 0;
     result.lastReportAt = firstReport?.observedAt ?? null;
     // Which reports this answer rests on, so the alert rules can tell new news from a re-read.
@@ -159,7 +177,7 @@ export function createTripService({ repo, feed, notifier, section = null, validP
           trip.alertState = { ...trip.alertState, level: 'LIKELY_MISS', pending: null, pendingCount: 0 };
           if (best) trip.toldBackup = best.train.id;
         }
-      } else {
+      } else if (!upcoming) {
         // The first answer has nothing earlier to compare with, so it is not held back for a second reading.
         const decision = decide(trip.alertState, result, now, trip.checked ? decideOptions : { confirmed: true });
         trip.alertState = decision.state;
@@ -210,7 +228,8 @@ export function createTripService({ repo, feed, notifier, section = null, validP
     for (const sent of [platformAlert, alert]) if (sent) await notifier.send(trip, sent);
 
     return {
-      tripId: trip.id, cancelled, linked: trip.linked, now, first, next, station, result, departed,
+      tripId: trip.id, cancelled, upcoming, date: trip.date ?? null,
+      path: [trip.places?.from ?? first.from, station.name, trip.places?.to ?? next.to], linked: trip.linked, now, first, next, station, result, departed,
       level: trip.alertState.level,
       options, best,
       source: one.source,

@@ -10,7 +10,7 @@ export function createDynamoRepo(TableName) {
   return {
     async get(id) { return (await db.send(new GetCommand({ TableName, Key: { id } }))).Item ?? null; },
     async save(trip) { // DynamoDB deletes the item itself after this time (seconds).
-      const ttl = Math.floor(trip.createdAt / 1000) + 2 * 24 * 3600;
+      const ttl = Math.floor((trip.keepUntil ?? trip.createdAt + 2 * 24 * 3600 * 1000) / 1000);
       await db.send(new PutCommand({ TableName, Item: { ...trip, ttl } })); },
     async listActive() {
       // A scan is fine for a prototype; add an index on "done" if trips grow.

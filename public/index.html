@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Fog Mode</title>
   <link rel="stylesheet" href="/style.css">
+  <link rel="manifest" href="/manifest.json">
 </head>
 <body>
 <main>
@@ -19,19 +20,30 @@
     <button type="button" id="resume" data-t="resume" hidden></button>
     <div id="examples" class="chips"></div>
     <div class="panel">
+      <h2 class="leg"><b>1</b> <span data-t="firstTrain">First train</span></h2>
+      <div class="real">
+        <label><span data-t="date">Travel date</span> <input id="date" type="date" required></label>
+        <div class="chips" id="days"><button type="button" value="0" data-t="today">Today</button><button type="button" value="1" data-t="tomorrow">Tomorrow</button></div>
+      </div>
       <label><span data-t="from">From</span> <input id="board" role="combobox" aria-expanded="false" aria-controls="boardList" autocomplete="off" data-placeholder="station" required></label>
       <div id="boardList" class="suggest" role="listbox" hidden></div>
       <label><span data-t="train">Train</span> <input id="train" role="combobox" aria-expanded="false" aria-controls="trainList" autocomplete="off" data-placeholder="numberOrName" required></label>
       <div id="trainList" class="suggest" role="listbox" hidden></div>
       <p id="trainName"></p>
-      <label><span data-t="changeAt">Change at</span> <select id="change" required></select></label>
+      <label><span data-t="changeAt">Change at</span> <select id="change" required><option value="">—</option></select></label>
+    </div>
+
+    <div class="panel">
+      <h2 class="leg"><b>2</b> <span data-t="nextTrain">Next connection</span></h2>
+      <p id="legFrom"></p>
       <label><span data-t="to">To</span> <input id="dest" role="combobox" aria-expanded="false" aria-controls="stationList" autocomplete="off" data-placeholder="station" required></label>
       <div id="stationList" class="suggest" role="listbox" hidden></div>
       <fieldset>
-        <legend data-t="nextTrain">Next train</legend>
+        <legend data-t="train">Train</legend>
         <div id="next"></div>
       </fieldset>
       <p id="gapnote" role="status"></p>
+      <p class="real hint" data-t="checkDays">Check that your trains run on this date.</p>
     </div>
 
     <details class="panel">
@@ -63,6 +75,7 @@
     <div id="verdict" aria-live="polite">
       <h2 id="answer"></h2>
       <p id="action"></p>
+      <ol id="path"></ol>
       <dl id="times">
         <div><dt data-t="youArrive">You arrive</dt><dd id="arrive"></dd><small id="fromPf"></small></div>
         <div><dt data-t="toChange">To change</dt><dd id="walk"></dd></div>

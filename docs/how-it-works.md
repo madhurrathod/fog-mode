@@ -50,6 +50,11 @@ A ticket does not let you board a later train, so every backup is labelled "need
   [TDR rules](https://www.confirmroute.com/guides/missed-train-boarding-point-change-and-tdr-rules).
   **Check it against official IRCTC rules before real use.**
 
+## Travel date
+The passenger picks the day they board the first train (today by default). Before that day the screen shows the date
+and sends no delay alerts; a cancellation they report is still shown. The journey is kept until two days after it ends.
+The data has no running days, so the app cannot check that a train runs on that date.
+
 ## Cancelled or blocked trains
 Only the passenger can report this; there is no data for it. A cancelled next train shows later options at once. A
 cancelled first train says to find another way to the change station. Diversions count as blocked; a rescheduled train

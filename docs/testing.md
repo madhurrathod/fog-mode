@@ -1,7 +1,7 @@
 # Testing
 
 ## Done
-`npm test` runs 31 tests (`test/rail.test.js` needs the built data):
+`npm test` runs 32 tests (`test/rail.test.js` needs the built data):
 - Risk model: delay, pace, coach position, peak hours, old reports.
 - Alerts: confirmation, no flapping, urgent cases, outage and dead zone messages.
 - Scripted evenings behave as described.
@@ -21,7 +21,7 @@ Timings are in [scaling.md](scaling.md). Data load is about 55 ms and memory abo
 ## Not done
 - No load or stress test.
 - No accuracy check: we have no record of real delays to compare with.
-- Nothing run on AWS, including the deploy script.
+- On AWS only a few manual checks: pages, one journey, a delay update and the scheduled run.
 - No push notification received on a real device or browser.
 - No automated tests for the web server, live updates, service worker, phone sync, or slow networks.
 - No test with real passengers on whether the wording is understood.

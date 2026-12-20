@@ -6,6 +6,7 @@ import { liveMinute } from './core/time.js';
 
 const FILES = {
   '/': ['index.html', 'text/html'], '/demo': ['index.html', 'text/html'], '/style.css': ['style.css', 'text/css'],
+  '/manifest.json': ['manifest.json', 'application/manifest+json'],
 };
 for (const name of ['app.js', 'card.js', 'live.js', 'phone.js', 'push.js', 'settings.js', 'sw.js']) {
   FILES[`/${name}`] = [name, 'text/javascript'];
@@ -43,7 +44,7 @@ export function createApi({ service, pushKey }) {
     const trip = await service.getTrip(id);
     const first = await railFeed.getTrain(trip.firstId);
     const next = await railFeed.getTrain(trip.nextId);
-    return inTurn(id, () => service.checkTrip(id, liveMinute(date, first.dep, next.dep)));
+    return inTurn(id, () => service.checkTrip(id, liveMinute(date, first.dep, next.dep, trip.date)));
   }
 
   async function read(path, query) {

@@ -64,7 +64,7 @@ async function loadRoute() {
   route = null;
   $('trainName').textContent = '';
   $('error').textContent = '';
-  $('change').replaceChildren();
+  clearChange();
   $('next').replaceChildren();
   if (!/^\d{3,6}$/.test(number)) return;
   route = await api(`/api/train?no=${number}`);
@@ -76,8 +76,17 @@ async function loadRoute() {
 
 const boardStop = () => route?.stops.slice(0, -1).find((s) => s.code === boardCode() && s.dep != null);
 
+// A dash until a train is chosen, so the box keeps its place between From and To.
+const clearChange = () => $('change').replaceChildren(option('', '—'));
+
+// The second card starts where the first one ends.
+function showLegFrom() {
+  const name = route && $('change').value ? $('change').selectedOptions[0].text.split(' · ')[0] : '';
+  $('legFrom').textContent = name && `${tr('from')}: ${name}`;
+}
+
 function fillChange() {
-  $('change').replaceChildren();
+  clearChange();
   if (!route) return;
   if (!boardStop()) {
     $('error').textContent = tr('noStop');
@@ -88,6 +97,7 @@ function fillChange() {
   const later = route.stops.slice(from + 1).filter((s) => s.arr != null);
   $('change').replaceChildren(...later.map((s) => stopOption(s, s.arr)));
   $('change').selectedIndex = later.length - 1;
+  showLegFrom();
 }
 
 // Arrival at the change station, in minutes from midnight of the day you board.
@@ -106,6 +116,7 @@ function gapNote() {
 }
 
 async function loadConnections() {
+  showLegFrom();
   $('gapnote').textContent = '';
   $('next').replaceChildren();
   const dest = codeIn($('dest').value);
@@ -191,7 +202,8 @@ async function useExample(example) {
   $('train').value = example.number;
   await loadRoute();
   $('change').value = example.change;
-  $('dest').value = example.dest;
+  const [dest] = await api(`/api/search/stations?q=${example.dest}`);
+  $('dest').value = stationText(dest);
   await loadConnections();
 }
 
@@ -306,12 +318,24 @@ $('pace').onchange = () => {
 };
 applyLanguage();
 
+// The phone's own calendar day, `ahead` days from today, as the date box wants it.
+function setDate(ahead = 0) {
+  const day = new Date();
+  day.setDate(day.getDate() + ahead);
+  $('date').value = [day.getFullYear(), day.getMonth() + 1, day.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+}
+$('days').onclick = ({ target }) => { if (target.value) setDate(Number(target.value)); };
+setDate();
+
 /** Nothing selected, ready for a new journey. */
 function resetForm() {
   $('setup').reset();
+  setDate();
   route = null;
   connections = [];
-  for (const id of ['change', 'next']) $(id).replaceChildren();
+  clearChange();
+  $('next').replaceChildren();
+  showLegFrom();
   for (const id of ['trainName', 'gapnote', 'error']) $(id).textContent = '';
   $('scenario').value = 'clear';
 }
@@ -367,7 +391,7 @@ $('setup').onsubmit = async (e) => {
     const firstId = `${route.number}~${boardCode()}~${$('change').value}~0`;
     const scenarioId = demo ? `${$('scenario').value}|${firstId}|${chosenNext()}` : null;
     scenario = demo ? await api(`/api/scenario?id=${encodeURIComponent(scenarioId)}`) : null;
-    trip = await api('/api/trips', { firstId, nextId: chosenNext(), pace: $('pace').value, fromCoach: coach('fromCoach'), toCoach: coach('toCoach'), linked: $('linked').value, lang: settings.lang, scenarioId });
+    trip = await api('/api/trips', { firstId, nextId: chosenNext(), pace: $('pace').value, fromCoach: coach('fromCoach'), toCoach: coach('toCoach'), linked: $('linked').value, lang: settings.lang, scenarioId, date: demo ? null : $('date').value });
     if (!demo) return startWatching(trip.id);
     $('follow').href = `/?follow=${trip.id}`;
     offerNotifications(trip.id);

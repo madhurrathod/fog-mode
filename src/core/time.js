@@ -9,8 +9,18 @@ export const toClock = (min) => {
   return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
 };
 
-/** Real time of day on the trip's clock, moved to the next day if the journey has run past midnight. */
-export function liveMinute(date, firstDep, nextDep) {
+/** Whole calendar days from `ymd` (YYYY-MM-DD) to `date`. Negative while `ymd` is still ahead. */
+export function daysSince(date, ymd) {
+  const [y, m, d] = ymd.split('-').map(Number);
+  return Math.round((Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) - Date.UTC(y, m - 1, d)) / 86_400_000);
+}
+
+/**
+ * Real time on the trip's clock. With a travel date it counts from that midnight, so it is negative before the day.
+ * Journeys saved without one are assumed to be today, moving on a day if they have run past midnight.
+ */
+export function liveMinute(date, firstDep, nextDep, travelDate) {
   const minute = date.getHours() * 60 + date.getMinutes();
+  if (travelDate) return daysSince(date, travelDate) * 1440 + minute;
   return minute < firstDep % 1440 && minute + 1440 <= nextDep + 60 ? minute + 1440 : minute;
 }

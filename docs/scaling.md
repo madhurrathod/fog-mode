@@ -1,10 +1,10 @@
 # Scaling and reliability
 
-Everything in "Plan" is a design. None of it is deployed or load-tested.
+The AWS setup below is deployed. It has not been load-tested.
 
 ## What exists
 Locally: one process, SQLite, live updates over Server-Sent Events, no login.
-For AWS: written and tested on this machine, **not yet deployed**.
+On AWS: deployed in Mumbai. This new account allows only 10 requests to run at once; 20 sent together got half refused.
 
     Phone ── Lambda function URL (HTTPS) ── DynamoDB
                      ▲                          

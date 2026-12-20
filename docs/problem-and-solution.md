@@ -16,6 +16,10 @@ A train tracker tells you where a train is. It does not tell you whether *you* w
 - **Too many alerts are useless.** A warning that keeps flipping between "fine" and "not fine" gets ignored.
 - **A late warning is also useless.** By then you cannot do anything about it.
 
+## Choosing the day
+You pick your travel date; it is today unless you change it. For a later date the app waits until that day before it
+predicts or alerts. Please check yourself that your trains run on that date.
+
 ## How Fog Mode answers
 It works out your spare time:
 
@@ -75,7 +79,7 @@ starts to look poor. It always says that you **need a new ticket**.
 - **Change times are estimates.** Most station layouts are invented.
 - **Signal dead zones are only simulated.** There is no real coverage map.
 - **The percentages and limits are reasoned guesses**, not tested against real delays.
-- **Not yet online, and phone notifications have not been tried on a real device.**
+- **Phone notifications have not been tried on a real device.**
 - **The Hindi wording and ticket advice need checking.**
 
 ## Try it

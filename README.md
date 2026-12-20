@@ -11,7 +11,7 @@ change will take, whether it's tight, what to do, and what to take if you miss i
 It is a prototype of that decision layer. We found no public API for those apps and don't scrape them; a real product
 would need a licensed feed or a partnership.
 
-**Status: hackathon prototype.** Runs locally. The timetable is real but from 2016. Delays are simulated.
+**Status: hackathon prototype.** Online at https://zdhzao5y4cuy2f2eut25gczt3y0erqvu.lambda-url.ap-south-1.on.aws/ (demo: add `demo`). The timetable is real but from 2016. Delays are simulated.
 
 ## Run it
 
@@ -45,7 +45,7 @@ Node 22.13 or newer (it uses the built-in SQLite, which may print an "experiment
 |---|---|
 | `src/core/` | Risk, transfer time, alert rules. No AWS, no HTTP |
 | `src/adapters/` | Timetable feed, storage, notifications |
-| `src/aws/` | Lambda handler, DynamoDB and optional SNS. **Never run on AWS** |
+| `src/aws/` | Lambda handler, DynamoDB and optional SNS. Runs on AWS |
 | `src/container.js` | Chooses the adapters |
 | `src/api.js` | Every request, shared by the local server and Lambda |
 | `src/server.js` | Local web server |
@@ -59,7 +59,7 @@ bash scripts/aws-deploy.sh    # prints the HTTPS address; run again to update
 bash scripts/aws-remove.sh    # deletes everything it created
 ```
 
-**The deploy script has not been run against AWS yet.** See [docs/scaling.md](docs/scaling.md).
+Deployed to ap-south-1. SNS is not connected. See [docs/scaling.md](docs/scaling.md).
 
 ## Planned, not built
 - A hand-checked list of Vande Bharat trains.

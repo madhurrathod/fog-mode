@@ -17,9 +17,14 @@ export const splitName = (train) => [train.number, tidy(train.name.slice(train.n
 const li = (text) => Object.assign(document.createElement('li'), { textContent: text });
 
 // Three answers and at most one thing to do. No percentages.
-function verdict({ result, station, level, departed, cancelled }) {
+function verdict({ result, station, level, departed, cancelled, upcoming, date }) {
   if (cancelled === 'first') return ['miss', tr('otherWay'), tr('firstCancelled', { station: tidy(station.name) })];
   if (cancelled === 'next') return ['miss', tr('miss'), tr('nextCancelled')];
+  if (upcoming) {
+    const [y, m, d] = date.split('-').map(Number);
+    const day = new Date(y, m - 1, d).toLocaleDateString(`${settings.lang}-IN`, { day: 'numeric', month: 'short' });
+    return ['ok', tr('journeyOn', { date: day }), tr('startsThen')];
+  }
   if (departed) {
     return result.arrival + result.transferMin > result.departure
       ? ['miss', tr('missed'), '']
@@ -58,8 +63,10 @@ export function clearCard() {
   shown = null;
   delete $('verdict').dataset.state;
   $('answer').textContent = tr('checking');
+  $('path').replaceChildren();
   for (const id of ['action', 'arrive', 'walk', 'leaves', 'fromPf', 'toPf', 'nextName', 'nextNo', 'freshness', 'synced', 'clock']) $(id).textContent = '';
   $('times').hidden = false;
+  $('freshness').hidden = false;
   for (const id of ['undo', 'ask', 'backup', 'latest', 'history', 'ticket', 'offline']) $(id).hidden = true;
 }
 
@@ -81,10 +88,18 @@ export function renderCard(view, notice = '') {
   $('nextNo').textContent = nextNo + (result.departure >= 1440 ? ` · ${tr('nextDay')}` : '');
 
   const { cancelled } = view;
-  $('times').hidden = Boolean(cancelled);
+  // A journey saved by an older version has no route yet.
+  const stops = (view.path ?? []).map(tidy);
+  $('path').replaceChildren(...stops.slice(1).map((to, i) => {
+    const leg = li(`${stops[i]} → ${to}`);
+    leg.prepend(Object.assign(document.createElement('b'), { textContent: i + 1 }));
+    return leg;
+  }));
+  $('times').hidden = Boolean(cancelled) || view.upcoming;
   $('undo').hidden = !cancelled || $('correct').hidden;
   $('undo').value = cancelled ?? '';
   $('backup').hidden = state === 'ok' || cancelled === 'first';
+  $('freshness').hidden = view.upcoming && !cancelled;
   const [backupNo, backupName] = best ? splitName(best.train) : ['', tr('noBackup')];
   $('backupLabel').textContent = tr(state === 'miss' ? 'nextOption' : 'backup');
   $('backupTime').textContent = best ? clock(best.departure) : '';

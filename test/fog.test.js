@@ -2,6 +2,7 @@ import { alertText } from '../src/core/i18n.js';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { liveMinute } from '../src/core/time.js';
 import { createSqliteRepo } from '../src/adapters/sqliteRepo.js';
 import { ticketAdvice } from '../src/core/ticket.js';
 import test from 'node:test';
@@ -240,4 +241,26 @@ test('a cancelled or blocked train is announced once, and can be taken back', as
   const stuck = await service.reportDelay(b.id, 'cancelled', now, 'first');
   assert.equal(stuck.best, null);
   assert.equal(sent.at(-1), 'CANCELLED_FIRST');
+});
+
+const ymd = (ahead) => new Date(Date.now() + ahead * 86_400_000).toLocaleDateString('en-CA');
+
+test('a journey booked ahead stays quiet until the day and is not thrown away early', async () => {
+  const sent = [];
+  const repo = createMemoryRepo();
+  const service = createTripService({ repo, feed: mockFeed, notifier: { send: async (_, a) => sent.push(a.kind) } });
+  const trip = await service.createTrip({ firstId: 'D101', nextId: 'D201', date: ymd(5) });
+  assert.ok(trip.keepUntil > Date.now() + 6 * 86_400_000);
+
+  const [first, next] = [await mockFeed.getTrain('D101'), await mockFeed.getTrain('D201')];
+  const now = liveMinute(new Date(), first.dep, next.dep, trip.date);
+  assert.ok(now < 0);
+  const view = await service.checkTrip(trip.id, now);
+  assert.ok(view.upcoming && !view.departed);
+  assert.deepEqual(sent, []);
+
+  assert.equal(liveMinute(new Date(2026, 11, 21, 0, 30), 960, 1340, '2026-12-20'), 1470);
+  for (const date of [ymd(-3), ymd(200), 'soon']) {
+    await assert.rejects(service.createTrip({ firstId: 'D101', nextId: 'D201', date }), /travel date/);
+  }
 });

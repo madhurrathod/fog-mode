@@ -7,7 +7,7 @@ const STRINGS = {
   // key: [English, Hindi]
   settings: ['Settings', 'सेटिंग्स'], back: ['Back', 'वापस'], language: ['Language', 'भाषा'],
   from: ['From', 'कहाँ से'], train: ['Train', 'ट्रेन'], changeAt: ['Change at', 'कहाँ बदलें'], to: ['To', 'कहाँ तक'],
-  nextTrain: ['Next train', 'अगली ट्रेन'], station: ['Station', 'स्टेशन'], numberOrName: ['Number or name', 'नंबर या नाम'],
+  nextTrain: ['Next connection', 'अगली कनेक्टिंग ट्रेन'], firstTrain: ['First train', 'पहली ट्रेन'], station: ['Station', 'स्टेशन'], numberOrName: ['Number or name', 'नंबर या नाम'],
   moreOptions: ['More options', 'और विकल्प'], linked: ['Tickets linked?', 'टिकट लिंक हैं?'],
   unsure: ['Not sure', 'पता नहीं'], yes: ['Yes', 'हाँ'], no: ['No', 'नहीं'],
   myCoach: ['My coach', 'मेरा कोच'], nextCoach: ['Next coach', 'अगला कोच'], any: ['Any', 'कोई भी'],
@@ -29,6 +29,9 @@ const STRINGS = {
   updated: ['updated {time}', 'अपडेट {time}'], nextDay: ['next day', 'अगले दिन'],
   myTicket: ['What about my ticket?', 'मेरे टिकट का क्या होगा?'], earlier: ['Earlier messages', 'पुराने संदेश'],
   askDelay: ['No recent news. How late is your first train?', 'कोई नई खबर नहीं। आपकी पहली ट्रेन कितनी लेट है?'], other: ['Other', 'अन्य'],
+  date: ['Travel date', 'यात्रा की तारीख'], today: ['Today', 'आज'], tomorrow: ['Tomorrow', 'कल'],
+  checkDays: ['Check that your trains run on this date.', 'जाँच लें कि आपकी ट्रेनें इस तारीख को चलती हैं।'],
+  journeyOn: ['Journey on {date}', '{date} को यात्रा'], startsThen: ['Updates start on the day.', 'अपडेट यात्रा के दिन से शुरू होंगे।'],
   wrongDelay: ['Delay or cancelled?', 'देरी या रद्द?'],
   cancel: ['Cancelled or blocked', 'रद्द या रास्ता बंद'], undo: ['It is running. Undo', 'ट्रेन चल रही है। वापस लें'],
   otherWay: ['Find another way', 'दूसरा रास्ता देखें'], toldCancelled: ['You reported it cancelled or blocked', 'आपने इसे रद्द या बंद बताया'],
