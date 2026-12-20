@@ -1,9 +1,11 @@
-// "Share with family": one address per journey gets the important changes by email, once they have confirmed.
+// "Share with family": one address at a time per journey gets the important changes by email, once they have confirmed.
 // Server only. The address itself is never stored here, just a hash of it for the daily limit.
 import { createHash } from 'node:crypto';
 import { InputError } from './core/tripService.js';
 
 export const DAILY_CAP = 20; // confirmation requests for the whole app
+// Room to fix a typo or ask for the email again, without letting anyone be flooded.
+export const TRIES = 3; // per address per day, and per journey
 const EMAIL = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]{2,}$/;
 
 // [English, Hindi]. Alerts meant only for the passenger (platform, silence, outage) are left out.
@@ -35,22 +37,25 @@ export function createFamilyShare({ repo, mailer, today = () => new Date().toLoc
       if (address.length > 254 || !EMAIL.test(address)) throw new InputError('Enter a valid email address.');
       const trip = await repo.get(tripId);
       if (!trip || trip.done) throw new InputError('This journey is no longer active.');
-      if (trip.family) throw new InputError('This journey is already shared.');
 
       const day = today();
       const until = Date.now() + 2 * 24 * 60 * 60 * 1000;
       const hash = createHash('sha256').update(address).digest('hex');
-      if (!await repo.claim(`limit:address:${hash}:${day}`, 1, until)) {
-        throw new InputError('That address was already asked today. Try again tomorrow.');
+      if (!await repo.claim(`limit:address:${hash}:${day}`, TRIES, until)) {
+        throw new InputError('That address has been asked three times today. Try again tomorrow.');
       }
-      if (!await repo.claim(`limit:trip:${tripId}`, 1, until)) throw new InputError('This journey has already used its invitation.');
+      if (!await repo.claim(`limit:trip:${tripId}`, TRIES, until)) throw new InputError('This journey has used all three invitations.');
       // Last, so a request refused for another reason doesn't use up one of the day's places.
       if (!await repo.claim(`limit:all:${day}`, DAILY_CAP, until)) {
         throw new InputError('Family sharing has reached its limit for today.');
       }
 
-      trip.family = { channel: await mailer.invite(tripId, address) };
+      // Asking again for the same address resends the email. A different address replaces the earlier one.
+      const previous = trip.family?.channel;
+      const channel = await mailer.invite(tripId, address, hash.slice(0, 12));
+      trip.family = { channel };
       await repo.save(trip);
+      if (previous && previous !== channel) await mailer.close(previous);
     },
 
     async send(trip, alert) {

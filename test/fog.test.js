@@ -305,7 +305,7 @@ test('family sharing is limited, speaks only of what matters, and ends with the 
   const repo = createMemoryRepo();
   const mail = [];
   const mailer = {
-    invite: async (id, email) => { mail.push(['invite', email]); return id; },
+    invite: async (id, email, tag) => { mail.push(['invite', email]); return `${id}-${tag}`; },
     send: async (_, text) => mail.push(['send', text]),
     close: async () => mail.push(['close']),
   };
@@ -318,8 +318,13 @@ test('family sharing is limited, speaks only of what matters, and ends with the 
   await family.invite(trip.id, ' Home@Example.test ');
   assert.deepEqual(mail, [['invite', 'home@example.test']]);
   assert.doesNotMatch(JSON.stringify(await repo.get(trip.id)), /example\.test/);
-  await assert.rejects(family.invite(trip.id, 'other@example.test'), /already shared/);
-  await assert.rejects(family.invite((await make()).id, 'home@example.test'), /already asked today/);
+  await family.invite(trip.id, 'home@example.test'); // send again: the channel stays
+  assert.equal(mail.at(-1)[0], 'invite');
+  await family.invite(trip.id, 'typo-fixed@example.test'); // a new address replaces the old channel
+  assert.deepEqual(mail.at(-1), ['close']);
+  await assert.rejects(family.invite(trip.id, 'fourth@example.test'), /all three invitations/);
+  await family.invite((await make()).id, 'home@example.test');
+  await assert.rejects(family.invite((await make()).id, 'home@example.test'), /three times today/);
 
   await service.reportDelay(trip.id, 'cancelled', 960, 'next');
   assert.equal(mail.at(-1)[0], 'send');
@@ -329,9 +334,10 @@ test('family sharing is limited, speaks only of what matters, and ends with the 
   await family.stop(trip.id);
   assert.deepEqual(mail.at(-1), ['close']);
   assert.equal((await repo.get(trip.id)).family, undefined);
-  await assert.rejects(family.invite(trip.id, 'third@example.test'), /already used/);
+  await assert.rejects(family.invite(trip.id, 'third@example.test'), /all three invitations/);
 
-  for (let i = 1; i < DAILY_CAP; i += 1) await family.invite((await make()).id, `p${i}@example.test`);
+  const used = mail.filter(([kind]) => kind === 'invite').length;
+  for (let i = used; i < DAILY_CAP; i += 1) await family.invite((await make()).id, `p${i}@example.test`);
   await assert.rejects(family.invite((await make()).id, 'last@example.test'), /limit for today/);
 });
 

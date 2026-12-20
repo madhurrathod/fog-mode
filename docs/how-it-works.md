@@ -51,9 +51,9 @@ A ticket does not let you board a later train, so every backup is labelled "need
   **Check it against official IRCTC rules before real use.**
 
 ## Share with family
-Under the bell, the passenger can enter one family email per journey. SNS asks that address to confirm, and sends
+Under the bell, the passenger can enter one family email, send it again or change it (three tries per journey). SNS asks that address to confirm, and sends
 nothing else until it does. Each journey has its own topic, deleted when the journey is ended. An address can be asked
-once a day and the whole app 20 times a day. The app stores a hash of the address, not the address. Messages are sent
+three times a day and the whole app 20 times a day. The app stores a hash of the address, not the address. Messages are sent
 for risk changes, cancellations, a changed backup and dead zones.
 
 ## Travel date
