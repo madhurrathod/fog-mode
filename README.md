@@ -26,7 +26,7 @@ Node 22.13 or newer (it uses the built-in SQLite, which may print an "experiment
 ## Screens
 - **`/` passenger screen.** Set up once. Results are pushed to it as they change, the journey is saved on the phone,
   and it still shows (and keeps estimating) if the connection drops. There is **no live feed yet**, so on the real
-  clock it goes by the timetable unless you correct the delay.
+  clock it assumes the first train is 15 minutes late (and says so) unless you correct the delay.
 - **`/demo` for judges.** A pretend clock with simulated delays and platform changes. Click an example, choose
   **Running late, then the platform changes**, press **Watch my connection**, then **Open passenger screen** and
   press **Play** on the demo page. The passenger screen updates by itself.
@@ -34,6 +34,7 @@ Node 22.13 or newer (it uses the built-in SQLite, which may print an "experiment
 ## Documents
 | File | What's in it |
 |---|---|
+| [docs/problem-and-solution.md](docs/problem-and-solution.md) | **Start here.** The problem and every situation, in plain words |
 | [docs/how-it-works.md](docs/how-it-works.md) | Prediction, alerts, outages, simulation |
 | [docs/data.md](docs/data.md) | Sources, licence, cleaning, gaps |
 | [docs/scaling.md](docs/scaling.md) | AWS plan, servers, failures, security |
@@ -44,11 +45,23 @@ Node 22.13 or newer (it uses the built-in SQLite, which may print an "experiment
 |---|---|
 | `src/core/` | Risk, transfer time, alert rules. No AWS, no HTTP |
 | `src/adapters/` | Timetable feed, storage, notifications |
-| `src/aws/` | DynamoDB, SNS and scheduled Lambda. **Never run on AWS** |
+| `src/aws/` | Lambda handler, DynamoDB and optional SNS. **Never run on AWS** |
 | `src/container.js` | Chooses the adapters |
+| `src/api.js` | Every request, shared by the local server and Lambda |
 | `src/server.js` | Local web server |
 | `public/` | Web screen, including the phone-side offline calculation |
+
+## Put it online
+Needs the AWS CLI, signed in with `aws login`. No libraries to install: Lambda already has the AWS SDK.
+
+```bash
+bash scripts/aws-deploy.sh    # prints the HTTPS address; run again to update
+bash scripts/aws-remove.sh    # deletes everything it created
+```
+
+**The deploy script has not been run against AWS yet.** See [docs/scaling.md](docs/scaling.md).
 
 ## Planned, not built
 - A hand-checked list of Vande Bharat trains.
 - A live train-status feed.
+- Sign-in.

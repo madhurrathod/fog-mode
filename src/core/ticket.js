@@ -14,12 +14,14 @@ const LINES = {
   tte: ['Ask the ticket examiner (TTE).', 'टिकट निरीक्षक (TTE) से पूछें।'],
   look: ['Look for seats or a bus now.', 'अभी सीट या बस देखें।'],
   refund: ['Check refund options before your next train leaves.', 'अगली ट्रेन छूटने से पहले रिफ़ंड के विकल्प देखें।'],
+  cancelled: ['Check IRCTC or the enquiry counter about a refund.', 'रिफ़ंड के लिए IRCTC या पूछताछ काउंटर पर पूछें।'],
+  ask: ['Ask before boarding another train on this ticket.', 'इस टिकट पर दूसरी ट्रेन में चढ़ने से पहले पूछें।'],
   confirm: ['Confirm the rules with IRCTC.', 'नियम IRCTC से पक्का करें।'],
 };
 
 /** `missed` is true once the second train has gone. */
-export function ticketAdvice(linked = 'unsure', missed = false, lang = 'en') {
+export function ticketAdvice(linked = 'unsure', missed = false, lang = 'en', cancelled = false) {
   const first = LINKED.includes(linked) ? linked : 'unsure';
-  const keys = missed ? [first, 'tdr', 'noBoard', 'travel', 'confirm'] : [first, 'tte', 'look', 'refund', 'confirm'];
+  const keys = cancelled ? ['cancelled', 'ask', 'confirm'] : missed ? [first, 'tdr', 'noBoard', 'travel', 'confirm'] : [first, 'tte', 'look', 'refund', 'confirm'];
   return keys.map((key) => LINES[key][lang === 'hi' ? 1 : 0]);
 }

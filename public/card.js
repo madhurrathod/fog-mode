@@ -1,5 +1,6 @@
 // Draws the answer. The same card is used by the passenger, demo and follow screens.
 import { ticketAdvice } from '/shared/core/ticket.js';
+import { shouldAsk } from '/shared/core/alerts.js';
 import { alertText } from '/shared/core/i18n.js';
 import { settings, tr } from '/settings.js';
 
@@ -16,7 +17,9 @@ export const splitName = (train) => [train.number, tidy(train.name.slice(train.n
 const li = (text) => Object.assign(document.createElement('li'), { textContent: text });
 
 // Three answers and at most one thing to do. No percentages.
-function verdict({ result, station, level, departed }) {
+function verdict({ result, station, level, departed, cancelled }) {
+  if (cancelled === 'first') return ['miss', tr('otherWay'), tr('firstCancelled', { station: tidy(station.name) })];
+  if (cancelled === 'next') return ['miss', tr('miss'), tr('nextCancelled')];
   if (departed) {
     return result.arrival + result.transferMin > result.departure
       ? ['miss', tr('missed'), '']
@@ -28,8 +31,13 @@ function verdict({ result, station, level, departed }) {
 }
 
 function delayLine(view) {
+  if (view.cancelled) return tr('toldCancelled');
   const report = view.lastReport;
-  if (!report) return tr('byTimetable');
+  if (!report) {
+    // With no report the estimate still allows for this train's usual delay, so say so.
+    const assumed = Math.round(view.result.arrival - view.first.arr);
+    return assumed > 0 ? tr('assumedLate', { n: assumed }) : tr('byTimetable');
+  }
   if (report.arrived) return tr('arrivedLate', { n: report.delayMin });
   const delay = report.delayMin ? tr('lateBy', { n: report.delayMin }) : tr('onTime');
   return view.source === 'you' ? `${delay} ${tr('yourUpdate')}` : delay;
@@ -51,7 +59,8 @@ export function clearCard() {
   delete $('verdict').dataset.state;
   $('answer').textContent = tr('checking');
   for (const id of ['action', 'arrive', 'walk', 'leaves', 'fromPf', 'toPf', 'nextName', 'nextNo', 'freshness', 'synced', 'clock']) $(id).textContent = '';
-  for (const id of ['backup', 'latest', 'history', 'ticket', 'offline']) $(id).hidden = true;
+  $('times').hidden = false;
+  for (const id of ['undo', 'ask', 'backup', 'latest', 'history', 'ticket', 'offline']) $(id).hidden = true;
 }
 
 /** `notice` names a banner about the connection, or is empty. */
@@ -71,7 +80,11 @@ export function renderCard(view, notice = '') {
   $('nextName').textContent = nextName;
   $('nextNo').textContent = nextNo + (result.departure >= 1440 ? ` · ${tr('nextDay')}` : '');
 
-  $('backup').hidden = state === 'ok';
+  const { cancelled } = view;
+  $('times').hidden = Boolean(cancelled);
+  $('undo').hidden = !cancelled || $('correct').hidden;
+  $('undo').value = cancelled ?? '';
+  $('backup').hidden = state === 'ok' || cancelled === 'first';
   const [backupNo, backupName] = best ? splitName(best.train) : ['', tr('noBackup')];
   $('backupLabel').textContent = tr(state === 'miss' ? 'nextOption' : 'backup');
   $('backupTime').textContent = best ? clock(best.departure) : '';
@@ -81,8 +94,14 @@ export function renderCard(view, notice = '') {
   $('offline').hidden = !notice;
   $('offline').textContent = notice ? tr(notice) : '';
 
+  // A screen that only follows someone else's journey has no way to answer.
+  $('ask').hidden = $('correct').hidden || !shouldAsk(view);
+  for (const button of $('ask').querySelectorAll('button')) {
+    if (Number(button.value) > 0) button.textContent = tr('minutes', { n: button.value });
+  }
+
   $('ticket').hidden = state !== 'miss';
-  $('steps').replaceChildren(...(state === 'miss' ? ticketAdvice(view.linked, departed, settings.lang).map(li) : []));
+  $('steps').replaceChildren(...(state === 'miss' ? ticketAdvice(view.linked, departed, settings.lang, Boolean(cancelled)).map(li) : []));
 
   // Only the newest message is on screen; the rest are one tap away.
   const messages = [...view.alerts].reverse();

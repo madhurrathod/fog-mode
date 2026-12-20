@@ -2,6 +2,7 @@ import { createPhone } from '/phone.js';
 import { renderCard, redrawCard, clearCard, clock, tidy, splitName } from '/card.js';
 import { settings, save, tr, translatePage } from '/settings.js';
 import { LANGUAGES } from '/shared/core/i18n.js';
+import { pushSupported, subscribe } from '/push.js';
 import { watch, savedJourney, forgetJourney } from '/live.js';
 
 const $ = (id) => document.getElementById(id);
@@ -315,7 +316,21 @@ function resetForm() {
   $('scenario').value = 'clear';
 }
 
+let notifyTrip; // the journey the notification button belongs to
+
+function offerNotifications(tripId) {
+  notifyTrip = tripId;
+  $('notify').hidden = !tripId || !pushSupported();
+  $('notifyState').textContent = '';
+}
+$('notify').onclick = async () => {
+  const ok = await subscribe(notifyTrip).catch(() => false);
+  $('notify').hidden = ok;
+  $('notifyState').textContent = tr(ok ? 'notifyOn' : 'notifyOff');
+};
+
 function startWatching(tripId, keep = true) {
+  offerNotifications(keep ? tripId : null);
   watching?.stop();
   clearCard();
   $('end').hidden = !keep;
@@ -355,6 +370,7 @@ $('setup').onsubmit = async (e) => {
     trip = await api('/api/trips', { firstId, nextId: chosenNext(), pace: $('pace').value, fromCoach: coach('fromCoach'), toCoach: coach('toCoach'), linked: $('linked').value, lang: settings.lang, scenarioId });
     if (!demo) return startWatching(trip.id);
     $('follow').href = `/?follow=${trip.id}`;
+    offerNotifications(trip.id);
     now = scenario.start;
     phone = null;
     clearCard();
@@ -371,17 +387,40 @@ $('play').onclick = () => {
   $('play').textContent = 'Pause';
   timer = setInterval(() => advance(5), 500);
 };
-$('report').onsubmit = async (e) => {
-  e.preventDefault();
+async function sendDelay(delay, which) {
   $('error').textContent = '';
   try {
-    const delay = Number($('delay').value);
-    if (demo) await refresh([delay, now, $('which').value]);
-    else await watching.report(delay, $('which').value);
+    if (demo) await refresh([delay, now, which]);
+    else await watching.report(delay, which);
     $('delay').value = '';
   } catch (err) {
     $('error').textContent = err.message;
   }
+}
+$('report').onsubmit = (e) => {
+  e.preventDefault();
+  sendDelay(Number($('delay').value), $('which').value);
+};
+$('cancel').onclick = () => {
+  stop();
+  $('correct').open = false;
+  sendDelay('cancelled', $('which').value);
+};
+$('undo').onclick = () => {
+  stop();
+  sendDelay('running', $('undo').value);
+};
+// One tap answers the question. "Other" opens the full box instead.
+$('ask').onclick = async ({ target }) => {
+  const button = target.closest('button');
+  if (!button) return;
+  if (button.value === '') {
+    $('which').value = 'first';
+    $('correct').open = true;
+    return $('delay').focus();
+  }
+  stop(); // hold the demo clock while the answer is applied
+  await sendDelay(Number(button.value), 'first');
 };
 
 const report = (error) => { $('error').textContent = error.message; };

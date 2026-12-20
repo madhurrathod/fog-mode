@@ -1,2 +1,6 @@
 data/raw/
 data/trips.db*
+build/
+data/vapid.json
+node_modules/
+.DS_Store

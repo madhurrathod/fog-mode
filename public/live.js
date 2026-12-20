@@ -77,11 +77,22 @@ export function watch(tripId, { keep = true, onGone = () => {} } = {}) {
     if (!stopped) retry = setTimeout(connect, 3000);
   }
 
+  let polled = false; // in the cloud the server closes each response on purpose
+
   function connect() {
     source = new EventSource(`/api/trips/${tripId}/stream`);
-    source.onmessage = (event) => received(JSON.parse(event.data)).catch(disconnected);
+    source.onmessage = (event) => {
+      const view = JSON.parse(event.data);
+      polled = Boolean(view.poll);
+      received(view).catch(disconnected);
+    };
     // CLOSED means the browser has given up, so reconnecting is up to us.
-    source.onerror = () => (source.readyState === EventSource.CLOSED ? recover() : disconnected());
+    source.onerror = () => {
+      if (source.readyState === EventSource.CLOSED) return recover();
+      // One expected close per answer. A second one in a row means the link really is down.
+      if (polled && navigator.onLine) { polled = false; return; }
+      disconnected();
+    };
   }
   connect();
   addEventListener('offline', disconnected);

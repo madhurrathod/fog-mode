@@ -1,7 +1,10 @@
 // The only file that chooses implementations. Swap adapters here (or via env vars).
 import { createTripService } from './core/tripService.js';
+import { createPushNotifier } from './adapters/pushNotifier.js';
+import { publicKeyOf, validSubscription } from './adapters/webPush.js';
+import { loadVapidKey } from './vapid.js';
 
-export async function buildService(env = process.env) {
+export async function buildApp(env = process.env) {
   const feed = env.FEED === 'mock'
     ? (await import('./adapters/mockFeed.js')).mockFeed
     : (await import('./adapters/railFeed.js')).railFeed;
@@ -12,9 +15,13 @@ export async function buildService(env = process.env) {
       ? (await import('./adapters/memoryRepo.js')).createMemoryRepo()
       : (await import('./adapters/sqliteRepo.js')).createSqliteRepo();
 
-  const notifier = env.NOTIFIER === 'sns'
+  const also = env.NOTIFIER === 'sns'
     ? (await import('./aws/snsNotifier.js')).createSnsNotifier(env.TOPIC_ARN)
     : (await import('./adapters/consoleNotifier.js')).consoleNotifier;
 
-  return createTripService({ repo, feed, notifier });
+  const jwk = loadVapidKey(env);
+  // Push services want a way to identify the sender. Set VAPID_SUBJECT to your site's address.
+  const notifier = createPushNotifier({ jwk, subject: env.VAPID_SUBJECT ?? 'https://example.com', also });
+
+  return { service: createTripService({ repo, feed, notifier, validPush: validSubscription }), pushKey: publicKeyOf(jwk) };
 }

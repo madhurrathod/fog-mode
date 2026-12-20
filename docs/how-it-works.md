@@ -50,6 +50,11 @@ A ticket does not let you board a later train, so every backup is labelled "need
   [TDR rules](https://www.confirmroute.com/guides/missed-train-boarding-point-change-and-tdr-rules).
   **Check it against official IRCTC rules before real use.**
 
+## Cancelled or blocked trains
+Only the passenger can report this; there is no data for it. A cancelled next train shows later options at once. A
+cancelled first train says to find another way to the change station. Diversions count as blocked; a rescheduled train
+is entered as a delay. **It is running. Undo** takes it back.
+
 ## Delivery and saved journeys
 - The server pushes each result to every screen watching a trip (Server-Sent Events).
 - It rechecks real journeys every 30 seconds, whether or not a screen is open.
@@ -57,7 +62,9 @@ A ticket does not let you board a later train, so every backup is labelled "need
   removed when the server starts.
 - The phone saves the latest result and what it needs to calculate. A service worker lets the page reopen offline.
   When the connection returns, the phone's state is sent back to the server.
-- Messages appear on the screen only. There are no background push notifications.
+- **Push notifications:** one tap on "Notify me on this phone" sends that journey's alerts to that phone, even with the
+  app closed. No email or sign-up. Needs HTTPS (or localhost); on iPhone the app must first be added to the home screen.
+  Delivery has been tested in code, not yet on a real device.
 
 ## Platform changes
 A report may carry a platform. When it differs from the last one seen, the time to change is recalculated and you get
@@ -69,8 +76,11 @@ a message. A platform is kept if a later report omits it.
 | At risk | below 80% | 90% or more |
 | Likely miss | below 30% | 45% or more (to At risk) or 90% (to Safe) |
 
-- A change needs two checks in a row. It is immediate if you reported the delay yourself, or if things got worse and
+- A change needs two different sets of reports, or must still hold 10 minutes later with nothing new. Re-reading
+  one report does not count, however often screens check. It is immediate if you reported the delay yourself, or if things got worse and
   either the chance is below 10% or arrival is within 45 minutes.
+- When the first train's news is 45 min old or missing, and the chance is below 90%, the screen asks how late it is.
+  One tap counts as the passenger's own report.
 - "No update" is sent only after 45 min of silence, below 90%, at most every 90 min.
 - "Live status unreachable" is sent once per outage of 15 min or more, below 90%.
 

@@ -25,6 +25,9 @@ summary { cursor:pointer; font-size:.9rem; }
 details[open] summary { margin-bottom:12px; }
 .chips { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
 .chips button { min-height:36px; border-radius:99px; font-size:.8rem; }
+#ask p { margin-bottom:10px; font-weight:600; }
+#ask .chips { margin:0; }
+#ask button { min-height:44px; }
 #gapnote { font-size:.85rem; color:#b45309; }
 #gapnote:empty { display:none; }
 #error { color:#b91c1c; font-size:.9rem; margin-top:8px; }
@@ -83,3 +86,6 @@ li { padding:8px 0; border-top:1px solid var(--line); }
 label:has(> select:empty), fieldset:has(#next:empty) { display:none; }
 #gear { margin-left:auto; min-width:44px; padding:0; border:0; background:none; font-size:1.3rem; }
 #languages button[aria-pressed=true] { background:var(--ink); border-color:var(--ink); color:#fff; }
+#notify { margin-bottom:10px; }
+#notifyState { font-size:.85rem; color:var(--muted); text-align:center; margin-bottom:10px; }
+#notifyState:empty { display:none; }

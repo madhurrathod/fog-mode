@@ -17,7 +17,7 @@ const newest = (reports) => reports.filter(Boolean)
   .sort((a, b) => Number(!!b.arrived) - Number(!!a.arrived) || b.observedAt - a.observedAt)[0] ?? null;
 
 // `section` is set only on the phone while it is inside a dead zone.
-export function createTripService({ repo, feed, notifier, section = null }) {
+export function createTripService({ repo, feed, notifier, section = null, validPush = () => false }) {
   async function createTrip({ firstId, nextId, pace = 'normal', fromCoach = null, toCoach = null, linked = 'unsure', lang = 'en', scenarioId = null }) {
     const first = await feed.getTrain(firstId);
     const next = await feed.getTrain(nextId);
@@ -40,6 +40,8 @@ export function createTripService({ repo, feed, notifier, section = null }) {
       lang: Object.hasOwn(LANGUAGES, lang) ? lang : 'en',
       alertState: initialAlertState(),
       userReports: {},
+      cancelled: {},      // { first, next }: the passenger says that train is cancelled or blocked
+      cancelTold: null,
       lastKnown: {},      // last good feed report per train, used when the feed is down
       offlineSince: null,
       zoneWarned: false,
@@ -85,13 +87,13 @@ export function createTripService({ repo, feed, notifier, section = null }) {
     return { report, offline, source: chosen ? (chosen === mine ? 'you' : 'feed') : null };
   }
 
-  async function alternatives(trip, context, currentNext, now) {
+  async function alternatives(trip, context, currentNext, now, nextGone = false) {
     const { first, station } = context;
     const services = await feed.getConnections(first.to, currentNext.to, first.arr);
     const options = [];
     for (const train of services) {
       // A backup must leave after the train it replaces, or it is no use once that one is gone.
-      if (train.id === currentNext.id || train.dep <= now || train.dep <= currentNext.dep) continue;
+      if (train.id === currentNext.id || train.dep <= now || (!nextGone && train.dep <= currentNext.dep)) continue;
       const { report: nextReport } = await lookup(trip, train.id, now);
       // Your booked coach belongs to the original train, so assume any coach on a backup.
       const r = assess({ first, next: train, station, pace: trip.pace, fromCoach: trip.fromCoach, firstReport: context.firstReport, nextReport, section, now });
@@ -132,25 +134,42 @@ export function createTripService({ repo, feed, notifier, section = null }) {
     });
     result.offlineMin = offline ? now - trip.offlineSince : 0;
     result.lastReportAt = firstReport?.observedAt ?? null;
-    const found = await alternatives(trip, { first, station, firstReport }, next, now);
+    // Which reports this answer rests on, so the alert rules can tell new news from a re-read.
+    result.evidence = [firstReport, two.report].map((r) => r?.observedAt ?? '-').join('|');
+    const cancelled = trip.cancelled?.first ? 'first' : trip.cancelled?.next ? 'next' : null;
+    if (cancelled) result.probability = 0;
+    // If your first train isn't coming, we don't know when you can reach the change station, so suggest nothing.
+    const found = cancelled === 'first' ? { options: [], best: null }
+      : await alternatives(trip, { first, station, firstReport }, next, now, cancelled === 'next');
     const { options } = found;
     // Screen and messages give the same advice: keep the backup you were told about until it looks poor.
     const told = options.find((o) => o.train.id === trip.toldBackup);
     const best = told && told.probability >= BACKUP_GONE_BELOW ? told : found.best;
 
     // Once the second train has gone there is nothing left to predict or alert on.
-    const departed = now >= result.departure;
+    const departed = !cancelled && now >= result.departure;
     let alert = null;
-    if (!departed && !trip.done) {
-      // The first answer has nothing earlier to compare with, so it is not held back for a second reading.
-      const decision = decide(trip.alertState, result, now, trip.checked ? decideOptions : { confirmed: true });
-      trip.alertState = decision.state;
-      // In a known dead zone you were already told, so only a change in risk is worth a message.
-      const expected = section && (decision.alert === 'STALE' || decision.alert === 'OFFLINE');
-      if (decision.alert && !expected) {
-        alert = makeAlert(decision.alert, now, trip, { first, next, result, best }, { n: Math.round(result.reportAgeMin ?? 0) });
-        trip.alerts.push(alert);
-        if (best && ['AT_RISK', 'LIKELY_MISS'].includes(decision.alert)) trip.toldBackup = best.train.id;
+    if (!departed && !trip.done && !decideOptions.readOnly) {
+      if (cancelled) {
+        // A cancellation is not a matter of odds: say it once, straight away.
+        if (trip.cancelTold !== cancelled) {
+          alert = makeAlert(cancelled === 'first' ? 'CANCELLED_FIRST' : 'CANCELLED_NEXT', now, trip, { first, next, result, best }, { station: station.name });
+          trip.alerts.push(alert);
+          trip.cancelTold = cancelled;
+          trip.alertState = { ...trip.alertState, level: 'LIKELY_MISS', pending: null, pendingCount: 0 };
+          if (best) trip.toldBackup = best.train.id;
+        }
+      } else {
+        // The first answer has nothing earlier to compare with, so it is not held back for a second reading.
+        const decision = decide(trip.alertState, result, now, trip.checked ? decideOptions : { confirmed: true });
+        trip.alertState = decision.state;
+        // In a known dead zone you were already told, so only a change in risk is worth a message.
+        const expected = section && (decision.alert === 'STALE' || decision.alert === 'OFFLINE');
+        if (decision.alert && !expected) {
+          alert = makeAlert(decision.alert, now, trip, { first, next, result, best }, { n: Math.round(result.reportAgeMin ?? 0) });
+          trip.alerts.push(alert);
+          if (best && ['AT_RISK', 'LIKELY_MISS'].includes(decision.alert)) trip.toldBackup = best.train.id;
+        }
       }
       // If the backup you were told about is slipping away too, say which one to take now.
       if (!alert && trip.alertState.level === 'LIKELY_MISS' && trip.toldBackup && best &&
@@ -178,20 +197,20 @@ export function createTripService({ repo, feed, notifier, section = null }) {
       trip.platforms[train.id] = after;
     }
     let platformAlert = null;
-    if (changes.length) {
+    if (changes.length && !decideOptions.readOnly) {
       const needs = Math.round(result.transferMin);
       const extra = trip.lastTransfer == null ? 0 : needs - Math.round(trip.lastTransfer);
       platformAlert = makeAlert('PLATFORM', now, trip, { first, next, result, best }, { changes, n: needs, extra });
       trip.alerts.push(platformAlert);
     }
     trip.lastTransfer = result.transferMin;
-    trip.done = trip.done || departed;
+    trip.done = trip.done || now >= result.departure;
     // Most checks change nothing, and a write is the expensive part.
-    if (JSON.stringify(trip) !== before) await repo.save(trip);
+    if (!decideOptions.readOnly && JSON.stringify(trip) !== before) await repo.save(trip);
     for (const sent of [platformAlert, alert]) if (sent) await notifier.send(trip, sent);
 
     return {
-      tripId: trip.id, linked: trip.linked, now, first, next, station, result, departed,
+      tripId: trip.id, cancelled, linked: trip.linked, now, first, next, station, result, departed,
       level: trip.alertState.level,
       options, best,
       source: one.source,
@@ -205,12 +224,16 @@ export function createTripService({ repo, feed, notifier, section = null }) {
 
   /** What you see from the train or on the station board. Works even when the feed is down. */
   async function reportDelay(id, delayMin, now, which = 'first') {
-    if (!Number.isFinite(delayMin) || delayMin < 0 || delayMin > 1440) {
+    // Besides a number of minutes: 'cancelled' (also blocked) and 'running' (takes that back).
+    const status = delayMin === 'cancelled' || delayMin === 'running';
+    if (!status && (!Number.isFinite(delayMin) || delayMin < 0 || delayMin > 1440)) {
       throw new InputError('Delay must be between 0 and 1440 minutes.');
     }
     if (which !== 'first' && which !== 'next') throw new InputError('Unknown train.');
     const trip = await load(id);
-    trip.userReports[which === 'first' ? trip.firstId : trip.nextId] = { delayMin, observedAt: now };
+    trip.cancelled = { ...trip.cancelled, [which]: delayMin === 'cancelled' };
+    if (!trip.cancelled.first && !trip.cancelled.next) trip.cancelTold = null;
+    if (!status) trip.userReports[which === 'first' ? trip.firstId : trip.nextId] = { delayMin, observedAt: now };
     await repo.save(trip);
     // First-hand news needs no second reading.
     return checkTrip(id, now, { confirmed: true });
@@ -223,7 +246,7 @@ export function createTripService({ repo, feed, notifier, section = null }) {
       throw new InputError('Invalid phone data.');
     }
     const { alertState, alerts, userReports } = phone;
-    Object.assign(trip, { platforms: { ...trip.platforms, ...phone.platforms }, toldBackup: typeof phone.toldBackup === 'string' ? phone.toldBackup : trip.toldBackup, alertState, alerts: alerts.slice(-100), checked: true, userReports: { ...userReports } });
+    Object.assign(trip, { platforms: { ...trip.platforms, ...phone.platforms }, toldBackup: typeof phone.toldBackup === 'string' ? phone.toldBackup : trip.toldBackup, alertState, alerts: alerts.slice(-100), checked: true, cancelled: { first: phone.cancelled?.first === true, next: phone.cancelled?.next === true }, cancelTold: ['first', 'next'].includes(phone.cancelTold) ? phone.cancelTold : null, userReports: { ...userReports } });
     await repo.save(trip);
   }
 
@@ -237,5 +260,20 @@ export function createTripService({ repo, feed, notifier, section = null }) {
     return results;
   }
 
-  return { createTrip, getTrip: load, listActive: () => repo.listActive(), checkTrip, reportDelay, sync, checkAll };
+  /** Where to send this journey's notifications. Validated by the caller's adapter. */
+  async function setPush(id, subscription) {
+    if (!validPush(subscription)) throw new InputError('This browser cannot receive notifications here.');
+    const trip = await load(id);
+    trip.push = { endpoint: subscription.endpoint, keys: { p256dh: subscription.keys.p256dh, auth: subscription.keys.auth } };
+    await repo.save(trip);
+  }
+
+  async function setClock(id, now) {
+    const trip = await load(id);
+    if (!trip.scenarioId || trip.clock === now) return;
+    trip.clock = now;
+    await repo.save(trip);
+  }
+
+  return { setPush, setClock, createTrip, getTrip: load, listActive: () => repo.listActive(), checkTrip, reportDelay, sync, checkAll };
 }

@@ -8,7 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { assess, normalCdf } from '../src/core/risk.js';
 import { estimateTransfer } from '../src/core/transfer.js';
-import { decide, initialAlertState } from '../src/core/alerts.js';
+import { decide, initialAlertState, shouldAsk } from '../src/core/alerts.js';
 import { createTripService } from '../src/core/tripService.js';
 import { createMemoryRepo } from '../src/adapters/memoryRepo.js';
 import { mockFeed } from '../src/adapters/mockFeed.js';
@@ -37,10 +37,21 @@ test('stale reports widen the range and lower confidence', () => {
 });
 
 test('one noisy reading does not alert, two in a row do', () => {
-  const reading = { probability: 0.6, arrival: 1300, reportAgeMin: 0 };
+  const reading = { probability: 0.6, arrival: 1300, reportAgeMin: 0, evidence: '1000|-' };
   const one = decide(initialAlertState(), reading, 1000);
   assert.equal(one.alert, null);
-  assert.equal(decide(one.state, reading, 1005).alert, 'AT_RISK');
+  assert.equal(decide(one.state, { ...reading, evidence: '1005|-' }, 1005).alert, 'AT_RISK');
+});
+
+test('re-reading one report does not confirm it, but a risk that persists is still told', () => {
+  const reading = { probability: 0.6, arrival: 1300, reportAgeMin: 0, evidence: '1000|-' };
+  let state = initialAlertState();
+  for (const now of [1000, 1000.25, 1001, 1005, 1009]) {
+    const r = decide(state, reading, now);
+    assert.equal(r.alert, null, `at ${now}`);
+    state = r.state;
+  }
+  assert.equal(decide(state, reading, 1010).alert, 'AT_RISK');
 });
 
 test('a near-certain miss alerts immediately', () => {
@@ -192,4 +203,41 @@ test('every alert can be worded in every language, with nothing left unfilled', 
     assert.match(alertText('hi', alert.kind, alert.data), /[\u0900-\u097F]/);
   }
   assert.equal(ticketAdvice('yes', false, 'hi').length, ticketAdvice('yes').length);
+});
+
+test('the passenger is asked for the delay only when news is old or missing and it matters', () => {
+  const view = (over = {}) => ({
+    result: { probability: 0.6, reportAgeMin: 50 }, lastReport: { observedAt: 1000 },
+    departed: false, now: 1050, first: { dep: 960 }, ...over,
+  });
+  assert.ok(shouldAsk(view()));
+  assert.ok(shouldAsk(view({ lastReport: null })));
+  assert.ok(!shouldAsk(view({ lastReport: null, now: 900 })), 'before the train leaves');
+  assert.ok(!shouldAsk(view({ result: { probability: 0.6, reportAgeMin: 10 } })), 'fresh news');
+  assert.ok(!shouldAsk(view({ result: { probability: 0.97, reportAgeMin: 50 } })), 'comfortably safe');
+  assert.ok(!shouldAsk(view({ lastReport: { arrived: true } })));
+  assert.ok(!shouldAsk(view({ departed: true })));
+});
+
+test('a cancelled or blocked train is announced once, and can be taken back', async () => {
+  const sent = [];
+  const service = createTripService({ repo: createMemoryRepo(), feed: mockFeed, notifier: { send: async (_, a) => sent.push(a.kind) } });
+  const make = () => service.createTrip({ firstId: 'D101', nextId: 'D201', scenarioId: 'clear' });
+  const now = 16 * 60 + 30;
+
+  const a = await make();
+  await service.checkTrip(a.id, now);
+  const gone = await service.reportDelay(a.id, 'cancelled', now, 'next');
+  assert.equal(gone.level, 'LIKELY_MISS');
+  assert.ok(gone.best && gone.best.train.id !== 'D201');
+  await service.checkTrip(a.id, now + 5);
+  assert.deepEqual(sent, ['CANCELLED_NEXT']);
+  const back = await service.reportDelay(a.id, 'running', now + 10, 'next');
+  assert.equal(back.cancelled, null);
+  assert.equal(back.level, 'SAFE');
+
+  const b = await make();
+  const stuck = await service.reportDelay(b.id, 'cancelled', now, 'first');
+  assert.equal(stuck.best, null);
+  assert.equal(sent.at(-1), 'CANCELLED_FIRST');
 });

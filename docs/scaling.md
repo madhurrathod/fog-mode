@@ -3,23 +3,22 @@
 Everything in "Plan" is a design. None of it is deployed or load-tested.
 
 ## What exists
-One local process, trips in SQLite, live updates over Server-Sent Events, no login. The DynamoDB, SNS and Lambda files have never run on AWS.
+Locally: one process, SQLite, live updates over Server-Sent Events, no login.
+For AWS: written and tested on this machine, **not yet deployed**.
 
-## Plan
-    Phone ── CloudFront ── static files
-          └─ API Gateway ── Lambda ── DynamoDB
-    Live feed ── fetch once per train ── affected trips ── recheck ── SNS
-    EventBridge (every 5 min) ── trips near their connection
+    Phone ── Lambda function URL (HTTPS) ── DynamoDB
+                     ▲                          
+    EventBridge (every minute) ── recheck live journeys ── Web Push ── phone
 
-- **One region in India (ap-south-1, Mumbai).** Lambda and DynamoDB already spread across several data centres.
-  Add a second region (Hyderabad, ap-south-2) only if a regional outage is unacceptable.
-- **Why not our own decentralised servers:** network distance within India costs milliseconds, which doesn't matter
-  for a 5-minute check. Server failure and feed limits matter far more.
+- One Lambda serves the pages, the API and the scheduled rechecks. Region: ap-south-1 (Mumbai).
+- Lambda can't hold a stream open, so screens ask again every 15 seconds.
+- DynamoDB deletes journeys after two days.
+- SNS is optional and off by default (`NOTIFIER=sns`, `TOPIC_ARN`, plus `sns:Publish` on the role).
+
+## Later
 - **Fetch each train once** and share it, so feed calls grow with trains, not passengers.
 - **Recheck only what changed** or is close to connecting.
-- **Phone-side calculation** keeps working without the server.
-- **Live updates on AWS** need API Gateway WebSockets or AppSync Events. The local Server-Sent Events code does not
-  carry over to Lambda as written.
+- CloudFront for static files, and a second region only if a regional outage is unacceptable.
 
 ## Speed and complexity
 U = live trips, B = backup trains (up to 30), C = coaches (18), P = platforms (up to 16), S = trains calling at a station
@@ -50,22 +49,11 @@ index trips by next check time.
 ## To fix before real users
 | Problem | Fix |
 |---|---|
-| Anyone with a trip ID can read or change it; `sync` trusts what the phone sends | Sign-in and ownership checks, validate every field |
-| `checkAll` checks every trip at once | Queue (SQS) with limited concurrency |
-| Listing active trips scans the whole table | Index by next check time |
-| Two checks of one trip can overwrite each other | Versioned writes |
-| One SNS topic: every subscriber gets every alert | Per-user delivery |
+| The address is public, and anyone with a trip ID can read or change that trip | Sign-in and ownership checks, rate limits |
+| `sync` trusts what the phone sends | Validate every field |
+| Listing live trips scans the whole table | Index by next check time |
+| One Lambda run rechecks every journey | Queue (SQS) when it no longer fits in 30 seconds |
+| Two checks of one trip in different Lambdas can overwrite each other | Versioned writes |
 | Times assume the trip is today | Store the travel date |
-| Trip records are never deleted | Expiry (TTL) |
-| A failed alert send is not retried | Retry queue |
-
-## Connecting AWS
-1. DynamoDB table, string key `id`.
-2. SNS topic. For a demo, subscribe only yourself.
-3. Lambda (Node 22), handler `src/aws/scheduledCheck.handler`, including `data/processed/rail.json`.
-   Env: `STORE=dynamodb`, `NOTIFIER=sns`, `TRIPS_TABLE`, `TOPIC_ARN`. Allow GetItem, PutItem, Scan, sns:Publish.
-4. EventBridge schedule `rate(5 minutes)`.
-
-The web server still runs locally. To share the table, give it the same env vars and install
-`@aws-sdk/client-dynamodb`, `@aws-sdk/lib-dynamodb` and `@aws-sdk/client-sns`. The scheduled Lambda cannot see the
-demo's pretend clock, so it needs a live feed to be useful.
+| A failed notification is not retried | Retry queue |
+| The push private key is a Lambda environment variable | Keep it in Secrets Manager |
